@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amoda Valmark Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #voucher-print-area, #voucher-print-area * { visibility: visible !important; }
+      #voucher-print-area {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        background: #ffffff !important;
+        padding: 32px !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Login Screen -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950 p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 px-8 py-6 text-white">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center text-xl font-extrabold shadow-lg">
+            AV
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight">Amoda Valmark</h1>
+            <p class="text-xs text-slate-300">Facility Manager Records Portal</p>
+          </div>
+        </div>
+      </div>
+      <form id="login-form" class="p-8 space-y-5">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Username / User ID</label>
+          <input id="login-username" type="text" required placeholder="e.g. manager, committee, resident" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Password</label>
+          <input id="login-password" type="password" required placeholder="Enter password" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <p id="login-error" class="hidden text-xs text-rose-600 font-medium mt-1.5"></p>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In to Portal
+        </button>
+        <div class="pt-3 border-t border-slate-100">
+          <button type="button" onclick="openResidentView(false)" class="w-full py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-house-user"></i> Resident View — Project Updates Only
+          </button>
+        </div>
+        <p class="text-center text-xs text-slate-400">
+          Data is saved locally and syncs to Google Sheets when configured.
+        </p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Resident Public View (No Financial Records) -->
+  <div id="resident-view" class="hidden min-h-screen flex flex-col bg-slate-50">
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-extrabold text-base">
+            AV
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold leading-tight">Amoda Valmark — Project Updates</h1>
+            <p class="text-[11px] text-slate-400">Resident Read-Only View • Non-Financial Updates Only</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="refreshResidentView()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-rotate"></i><span>Refresh</span>
+          </button>
+          <button id="resident-back-btn" type="button" onclick="closeResidentView()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-arrow-left"></i><span id="resident-back-label">Back to Login</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div id="resident-kpis" class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"></div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div class="relative flex-1 max-w-md">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input id="resident-search" type="text" oninput="renderResidentUpdates()" placeholder="Search project updates..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <select id="resident-status-filter" onchange="renderResidentUpdates()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="">All Statuses</option>
+          <option value="Planned">Planned</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Completed">Completed</option>
+        </select>
+      </div>
+
+      <div id="resident-projects-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      <div id="resident-empty" class="hidden bg-white rounded-2xl border border-slate-200 py-14 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+          <i class="fa-solid fa-clipboard-list text-xl"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-700">No project updates found</p>
+        <p class="text-xs text-slate-400 mt-1">Updates added by the Facility Manager will appear here.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-extrabold text-base">
+            AV
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold leading-tight">Amoda Valmark Portal</h1>
+            <p class="text-[11px] text-slate-400 flex items-center gap-2">
+              <span id="current-user-label">User</span>
+              <span id="sync-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-medium">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Local
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openResidentView(true)" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-house-user"></i><span class="hidden sm:inline">Resident View</span>
+          </button>
+          <button id="header-open-sheet-btn" type="button" onclick="openConfiguredSheet()" class="hidden px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-table"></i><span class="hidden sm:inline">Open Sheet</span>
+          </button>
+          <button type="button" onclick="openVoucherModal()" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-receipt"></i><span>Voucher</span>
+          </button>
+          <button type="button" onclick="openAnalyticsModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-chart-line"></i><span class="hidden sm:inline">Logs &amp; Analytics</span>
+          </button>
+          <button type="button" onclick="openDeleteRequestsModal()" class="relative px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-trash-can-arrow-up"></i><span class="hidden sm:inline">Requests</span>
+            <span id="pending-delete-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+          <button type="button" onclick="openCloudSyncModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-cloud-arrow-up"></i><span class="hidden sm:inline">Google Sheet</span>
+          </button>
+          <button type="button" onclick="handleLogout()" title="Sign out" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-xs transition">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab Bar -->
+      <div class="bg-slate-950/60 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1 overflow-x-auto py-2 no-scrollbar" id="tab-bar"></div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <!-- Active Tab Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 id="active-tab-title" class="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2.5"></h2>
+          <p id="active-tab-desc" class="text-xs sm:text-sm text-slate-500 mt-0.5"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="excel-import-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelImport(event)" />
+          <button type="button" onclick="document.getElementById('excel-import-input').click()" class="px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-excel"></i> Import Excel / CSV
+          </button>
+          <button type="button" onclick="exportCurrentTabCSV()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-download"></i> Export CSV
+          </button>
+          <button type="button" onclick="openRecordModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+            <i class="fa-solid fa-plus"></i> Add Record
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div id="kpi-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <!-- Search & Filters -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div class="relative flex-1 max-w-md">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input id="search-input" type="text" oninput="renderTable()" placeholder="Search records..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="month-filter" onchange="renderTable()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="">All Months</option>
+          </select>
+          <select id="type-filter" onchange="renderTable()" class="hidden px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="">All Types</option>
+            <option value="Credit">Credit Only</option>
+            <option value="Debit">Debit Only</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Data Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead id="table-head" class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500"></thead>
+            <tbody id="table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+        <div id="table-empty" class="hidden py-14 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <i class="fa-regular fa-folder-open text-xl"></i>
+          </div>
+          <p class="text-sm font-semibold text-slate-700">No records found</p>
+          <p class="text-xs text-slate-400 mt-1">Click "Add Record" to create the first entry in this tab.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Add / Edit Record Modal -->
+  <div id="record-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="record-modal-title" class="text-base font-bold">Add Record</h3>
+        <button type="button" onclick="closeRecordModal()" class="text-slate-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="record-form" class="p-6 overflow-y-auto space-y-4">
+        <div id="record-form-fields" class="space-y-4"></div>
+        <div id="edit-reason-wrapper" class="hidden pt-2 border-t border-slate-100">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-rose-600 mb-1">Reason for Edit *</label>
+          <input id="field-editReason" type="text" placeholder="Briefly explain why this record is being edited" class="w-full px-3 py-2 rounded-xl border border-rose-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeRecordModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">Save Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Voucher Modal -->
+  <div id="voucher-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Payment / Activity Voucher</h3>
+          <p class="text-xs text-slate-300">Generate a printable voucher and optionally post it to Accounts</p>
+        </div>
+        <button type="button" onclick="closeVoucherModal()" class="text-slate-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="overflow-y-auto p-6 space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Voucher No.</label>
+            <input id="v-no" type="text" oninput="updateVoucherPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Date</label>
+            <input id="v-date" type="date" oninput="updateVoucherPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Payee / Party Name</label>
+            <input id="v-payee" type="text" oninput="updateVoucherPreview()" placeholder="Vendor or Resident name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Amount (₹)</label>
+            <input id="v-amount" type="number" step="0.01" oninput="updateVoucherPreview()" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Activity / Purpose</label>
+            <input id="v-activity" type="text" oninput="updateVoucherPreview()" placeholder="e.g. Yoga Class Payment" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Payment Mode</label>
+            <select id="v-mode" onchange="updateVoucherPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <option value="UPI">UPI</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cheque">Cheque</option>
+              <option value="Cash">Cash</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Description / Remarks</label>
+            <textarea id="v-desc" rows="2" oninput="updateVoucherPreview()" placeholder="Details of payment or activity..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Accounts Ledger Entry</label>
+            <select id="v-ledger-type" onchange="updateVoucherPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <option value="Debit">Debit (Expense / Payout)</option>
+              <option value="Credit">Credit (Income / Receipt)</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer pb-2">
+              <input id="v-post-accounts" type="checkbox" checked class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+              <span>Reflect in Accounts ledger</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Printable Preview -->
+        <div id="voucher-print-area" class="border-2 border-slate-800 rounded-xl p-6 bg-white space-y-4">
+          <div class="flex items-start justify-between border-b border-slate-300 pb-3">
+            <div>
+              <h4 class="text-lg font-extrabold text-slate-900">AMODA VALMARK</h4>
+              <p class="text-xs text-slate-500">Apartment Owners Association • Official Payment Voucher</p>
+            </div>
+            <div class="text-right text-xs">
+              <p class="font-bold text-slate-900" id="vp-no">VCH-0001</p>
+              <p class="text-slate-500" id="vp-date">-</p>
+              <span id="vp-ledger" class="inline-block mt-1 px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold text-[10px]">Debit</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div><span class="text-slate-500">Payee / Party:</span> <strong id="vp-payee" class="text-slate-900">-</strong></div>
+            <div><span class="text-slate-500">Payment Mode:</span> <strong id="vp-mode" class="text-slate-900">-</strong></div>
+            <div class="col-span-2"><span class="text-slate-500">Activity / Purpose:</span> <strong id="vp-activity" class="text-slate-900">-</strong></div>
+            <div class="col-span-2"><span class="text-slate-500">Description:</span> <span id="vp-desc" class="text-slate-700">-</span></div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-600">Total Amount</span>
+            <span id="vp-amount" class="text-xl font-extrabold text-slate-900">₹0.00</span>
+          </div>
+          <div class="grid grid-cols-3 gap-4 pt-8 text-center text-[11px] text-slate-500">
+            <div class="border-t border-slate-400 pt-1">Prepared By</div>
+            <div class="border-t border-slate-400 pt-1">Authorized Signatory</div>
+            <div class="border-t border-slate-400 pt-1">Receiver's Signature</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeVoucherModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">Close</button>
+          <button type="button" onclick="saveVoucherToAccountsAndPrint()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-scale-balanced"></i> Record in Accounts &amp; Print
+          </button>
+          <button type="button" onclick="printVoucher()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-print"></i> Print / Save PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Sheet Cloud Sync Modal -->
+  <div id="cloud-sync-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Google Sheet Cloud Sync</h3>
+          <p class="text-xs text-slate-300">Connect your Apps Script Web App (/exec) and Sheet link</p>
+        </div>
+        <button type="button" onclick="closeCloudSyncModal()" class="text-slate-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Apps Script Web App URL</label>
+          <input id="gas-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Google Sheet Link (Optional)</label>
+          <div class="flex gap-2">
+            <input id="sheet-url-input" type="url" oninput="updateSheetOpenButtons()" placeholder="https://docs.google.com/spreadsheets/d/..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <button type="button" onclick="openConfiguredSheet()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">Open</button>
+          </div>
+        </div>
+        <div id="sync-status-banner" class="text-xs px-3 py-2 rounded-xl bg-slate-100 text-slate-700">
+          Ready to test or sync.
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="saveCloudSyncSettings()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">Save Settings</button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="testGoogleSheetConnection()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">Test</button>
+            <button type="button" onclick="pullFromGoogleSheet(true)" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition">Pull Now</button>
+            <button type="button" onclick="pushToGoogleSheet(true)" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">Push Now</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Requests Modal -->
+  <div id="delete-requests-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Delete Requests</h3>
+          <p class="text-xs text-slate-300">Review, approve, or reject record deletion requests</p>
+        </div>
+        <button type="button" onclick="closeDeleteRequestsModal()" class="text-slate-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div id="delete-requests-list" class="p-6 overflow-y-auto space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- Logs & Analytics Modal -->
+  <div id="analytics-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Logs &amp; Analytics</h3>
+          <p class="text-xs text-slate-300">Portal summary, Accounts balance, and audit trail</p>
+        </div>
+        <button type="button" onclick="closeAnalyticsModal()" class="text-slate-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-6">
+        <div id="analytics-kpis" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Records by Tab</h4>
+          <div id="analytics-bars" class="space-y-2"></div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Activity Audit Log</h4>
+            <button type="button" onclick="exportLogsCSV()" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Export Logs CSV</button>
+          </div>
+          <div id="activity-log-list" class="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-64 overflow-y-auto text-xs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Custom Tab Modal -->
+  <div id="new-tab-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-base font-bold">Create Custom Tab</h3>
+        <button type="button" onclick="closeNewTabModal()" class="text-slate-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="new-tab-form" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Tab Name *</label>
+          <input id="new-tab-name" type="text" required placeholder="e.g. Clubhouse Bookings" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Description</label>
+          <input id="new-tab-desc" type="text" placeholder="Short description of records" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Accounts Reflection</label>
+          <select id="new-tab-ledger" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="Credit">Credit (Income)</option>
+            <option value="Debit">Debit (Expense)</option>
+            <option value="">None (Do not post to Accounts)</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeNewTabModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold">Create Tab</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'amoda_valmark_portal_state_v2';
+    const USER_KEY = 'amoda_valmark_portal_user_v2';
+    const SYNC_SETTINGS_KEY = 'amoda_valmark_sync_settings_v2';
+
+    const DEFAULT_TABS = [
+      {
+        id: 'advertisement',
+        name: 'Advertisement',
+        icon: 'fa-bullhorn',
+        desc: 'Vendor details for stalls and promotional displays inside Amoda Valmark',
+        isCustom: false,
+        ledgerType: 'Credit',
+        fields: [
+          { key: 'vendorName', label: 'Vendor Name', type: 'text', required: true },
+          { key: 'date', label: 'Date', type: 'date', required: true },
+          { key: 'amount', label: 'Amount (₹)', type: 'currency', required: true },
+          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
+        ]
+      },
+      {
+        id: 'building_activity',
+        name: 'Building Activity',
+        icon: 'fa-children',
+        desc: 'Classes, workshops, and activities conducted within the society',
+        isCustom: false,
+        ledgerType: 'Credit',
+        fields: [
+          { key: 'name', label: 'Name', type: 'text', required: true },
+          { key: 'activityType', label: 'Type of Activity', type: 'text', required: true },
+          { key: 'numKids', label: 'Number of Kids', type: 'number', required: true },
+          { key: 'amountPerKid', label: 'Amount per Kid (₹)', type: 'currency', required: true },
+          { key: 'totalAmount', label: 'Total Amount (₹)', type: 'computed', required: false },
+          { key: 'dateOfPayment', label: 'Date of Payment', type: 'date', required: true },
+          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
+        ]
+      },
+      {
+        id: 'move_in_out',
+        name: 'Move in Move out',
+        icon: 'fa-truck-moving',
+        desc: 'Resident shifting charges, deposits, and move-in/out clearances',
+        isCustom: false,
+        ledgerType: 'Credit',
+        fields: [
+          { key: 'residentName', label: 'Name of the Resident', type: 'text', required: true },
+          { key: 'date', label: 'Date', type: 'date', required: true },
+          { key: 'amountPaid', label: 'Amount Paid (₹)', type: 'currency', required: true },
+          { key: 'depositAmount', label: 'Deposit Amount (₹)', type: 'currency', required: true },
+          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
+        ]
+      },
+      {
+        id: 'updates_activities',
+        name: 'Updates & Activities',
+        icon: 'fa-clipboard-list',
+        desc: 'All reforms, upgrades, and ongoing initiatives within Amoda Valmark',
+        isCustom: false,
+        fields: [
+          { key: 'title', label: 'Title / Reform Area', type: 'text', required: true },
+          { key: 'date', label: 'Date', type: 'date', required: true },
+          { key: 'status', label: 'Status', type: 'select', options: ['Planned', 'In Progress', 'Completed'], required: true },
+          { key: 'description', label: 'Description / Updates', type: 'textarea', required: true },
+          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
+        ]
+      },
+      {
+        id: 'vendor_class_payments',
+        name: 'Vendor Payments (Classes)',
+        icon: 'fa-file-invoice-dollar',
+        desc: 'Vendor payment details & proof submitted via Google Form for society classes',
+        isCustom: false,
+        ledgerType: 'Debit',
+        fields: [
+          { key: 'vendorName', label: 'Vendor / Instructor Name', type: 'text', required: true },
+          { key: 'activityType', label: 'Activity / Class Type', type: 'text', required: true },
+          { key: 'date', label: 'Payment Date', type: 'date', required: true },
+          { key: 'amount', label: 'Amount (₹)', type: 'currency', required: true },
+          { key: 'paymentMode', label: 'Payment Mode', type: 'select', options: ['UPI', 'Bank Transfer', 'Cheque', 'Cash'], required: true },
+          { key: 'proofUrl', label: 'Proof Link (Drive/URL)', type: 'url', required: false },
+          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
+        ]
+      },
+      {
+        id: 'car_parking_rental',
+        name: 'Car Parking Rental',
+        icon: 'fa-square-parking',
+        desc: 'Monthly car parking slot rentals, deposits, and resident allotments',
+        isCustom: false,
+        ledgerType: 'Credit',
+        fields: [
+          { key: 'residentName', label: 'Resident Name & Flat', type: 'text', required: true },
+          { key: 'slotNo', label: 'Parking Slot No.', type: 'text', required: true },
+          { key: 'date', label: 'Start / Payment Date', type: 'date', required: true },
+          { key: 'monthlyRent', label: 'Monthly Rent (₹)', type: 'currency', required: true },
+          { key: 'depositAmount', label: 'Deposit (₹)', type: 'currency', required: false },
+          { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Vacant', 'Ended'], required: true },
+          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
+        ]
+      },
+      {
+        id: 'cheque_details',
+        name: 'Accounts',
+        icon: 'fa-scale-balanced',
+        desc: 'Unified Credit (income) and Debit (cheques / payouts) ledger across Amoda Valmark',
+        isCustom: false,
+        fields: [
+          { key: 'type', label: 'Type', type: 'select', options: ['Credit', 'Debit'], required: true },
+          { key: 'sourceTab', label: 'Source', type: 'text', required: false },
+          { key: 'name', label: 'Party / Vendor / Source', type: 'text', required: true },
+          { key: 'date', label: 'Date', type: 'date', required: true },
+          { key: 'amount', label: 'Amount (₹)', type: 'currency', required: true },
+          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
+        ]
+      }
+    ];
+
+    let appState = null;
+    let currentUser = null;
+    let activeTabId = 'advertisement';
+    let editingRecordId = null;
+    let residentOpenedFromApp = false;
+    function formatINR(num) {
+      const n = Number(num) || 0;
+      return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 transition-opacity`;
+      el.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info'}"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function loadState() {
+      try {
+        const localRaw = localStorage.getItem(STORAGE_KEY);
+        if (localRaw) {
+          const parsed = JSON.parse(localRaw);
+          if (parsed && Array.isArray(parsed.tabs) && parsed.records) {
+            appState = {
+              tabs: parsed.tabs,
+              records: parsed.records,
+              deleteRequests: Array.isArray(parsed.deleteRequests) ? parsed.deleteRequests : [],
+              activityLogs: Array.isArray(parsed.activityLogs) ? parsed.activityLogs : []
+            };
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load state:', err);
+      }
+
+      if (!appState || !Array.isArray(appState.tabs) || !appState.records) {
+        appState = {
+          tabs: DEFAULT_TABS.map(t => ({ ...t })),
+          records: {},
+          deleteRequests: [],
+          activityLogs: []
+        };
+      }
+
+      // Ensure all default tabs exist and Accounts is ordered last among built-ins
+      DEFAULT_TABS.forEach(dt => {
+        if (!appState.tabs.some(t => t.id === dt.id)) {
+          appState.tabs.push({ ...dt });
+        }
+        if (!Array.isArray(appState.records[dt.id])) {
+          appState.records[dt.id] = [];
+        }
+      });
+
+      const accountsTab = appState.tabs.find(t => t.id === 'cheque_details');
+      if (accountsTab) {
+        accountsTab.name = 'Accounts';
+        accountsTab.icon = 'fa-scale-balanced';
+        appState.tabs = appState.tabs.filter(t => t.id !== 'cheque_details');
+        appState.tabs.push(accountsTab);
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.error('Persist error:', err);
+      }
+    }
+
+    function appendActivityLog(action, tabName, summary) {
+      if (!Array.isArray(appState.activityLogs)) appState.activityLogs = [];
+      appState.activityLogs.unshift({
+        id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        action,
+        tabName,
+        summary,
+        actor: currentUser?.username || 'System',
+        timestamp: new Date().toISOString()
+      });
+      if (appState.activityLogs.length > 500) {
+        appState.activityLogs = appState.activityLogs.slice(0, 500);
+      }
+    }
+
+    function getSyncSettings() {
+      try {
+        return JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function saveCloudSyncSettings() {
+      const gasUrl = document.getElementById('gas-url-input').value.trim();
+      const sheetUrl = document.getElementById('sheet-url-input').value.trim();
+      localStorage.setItem(SYNC_SETTINGS_KEY, JSON.stringify({ gasUrl, sheetUrl }));
+      updateSheetOpenButtons();
+      setSyncBanner('Settings saved locally.', 'success');
+      showToast('Google Sheet settings saved.', 'success');
+    }
+
+    function updateSheetOpenButtons() {
+      const saved = getSyncSettings();
+      const inputEl = document.getElementById('sheet-url-input');
+      const sheetUrl = (inputEl && document.activeElement === inputEl) ? inputEl.value.trim() : (saved.sheetUrl || '');
+      const headerBtn = document.getElementById('header-open-sheet-btn');
+      if (headerBtn) {
+        headerBtn.classList.toggle('hidden', !sheetUrl);
+      }
+    }
+
+    function openConfiguredSheet() {
+      const inputUrl = document.getElementById('sheet-url-input')?.value.trim();
+      const savedUrl = getSyncSettings().sheetUrl || '';
+      const url = inputUrl || savedUrl;
+      if (!url) {
+        showToast('Please enter a Google Sheet link first.', 'error');
+        return;
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function setSyncBanner(text, type = 'info') {
+      const el = document.getElementById('sync-status-banner');
+      if (!el) return;
+      const styles = {
+        success: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+        error: 'bg-rose-50 text-rose-700 border border-rose-200',
+        info: 'bg-slate-100 text-slate-700'
+      };
+      el.className = `text-xs px-3 py-2 rounded-xl ${styles[type] || styles.info}`;
+      el.textContent = text;
+    }
+
+    function openCloudSyncModal() {
+      const settings = getSyncSettings();
+      document.getElementById('gas-url-input').value = settings.gasUrl || '';
+      document.getElementById('sheet-url-input').value = settings.sheetUrl || '';
+      document.getElementById('cloud-sync-modal').classList.remove('hidden');
+    }
+
+    function closeCloudSyncModal() {
+      document.getElementById('cloud-sync-modal').classList.add('hidden');
+    }
+
+    async function testGoogleSheetConnection() {
+      const url = document.getElementById('gas-url-input').value.trim();
+      if (!url) {
+        setSyncBanner('Enter your Apps Script Web App (/exec) URL first.', 'error');
+        return;
+      }
+      setSyncBanner('Testing connection...', 'info');
+      try {
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json && json.status === 'ok') {
+          setSyncBanner('Connection OK! Apps Script Web App responded cleanly.', 'success');
+          showToast('Google Sheet connection OK!', 'success');
+        } else {
+          setSyncBanner('Unexpected response: ' + JSON.stringify(json), 'error');
+        }
+      } catch (err) {
+        setSyncBanner('Connection failed: ' + err.message, 'error');
+      }
+    }
+
+    async function pullFromGoogleSheet(showFeedback = false) {
+      const url = (document.getElementById('gas-url-input')?.value.trim()) || getSyncSettings().gasUrl;
+      if (!url) {
+        if (showFeedback) setSyncBanner('No Web App URL configured.', 'error');
+        return;
+      }
+      try {
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json && json.status === 'ok' && json.data && Array.isArray(json.data.tabs)) {
+          appState = {
+            tabs: json.data.tabs,
+            records: json.data.records || {},
+            deleteRequests: Array.isArray(json.data.deleteRequests) ? json.data.deleteRequests : [],
+            activityLogs: Array.isArray(json.data.activityLogs) ? json.data.activityLogs : []
+          };
+          persistState();
+          renderAll();
+          if (showFeedback) {
+            setSyncBanner('Pulled latest records from Google Sheet.', 'success');
+            showToast('Pulled latest data from Google Sheet.', 'success');
+          }
+        } else if (showFeedback) {
+          setSyncBanner('Sheet connected, but no saved portal data found yet.', 'info');
+        }
+      } catch (err) {
+        if (showFeedback) setSyncBanner('Pull failed: ' + err.message, 'error');
+      }
+    }
+
+    async function pushToGoogleSheet(showFeedback = false) {
+      const url = (document.getElementById('gas-url-input')?.value.trim()) || getSyncSettings().gasUrl;
+      if (!url) {
+        if (showFeedback) setSyncBanner('No Web App URL configured.', 'error');
+        return;
+      }
+      const bodyStr = JSON.stringify(appState);
+      try {
+        if (navigator.sendBeacon) {
+          const blob = new Blob([bodyStr], { type: 'text/plain;charset=utf-8' });
+          navigator.sendBeacon(url, blob);
+        } else {
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: bodyStr
+          });
+        }
+        appendActivityLog('SYNC', 'Google Sheet', 'Pushed portal snapshot to Google Sheet');
+        persistState();
+        if (showFeedback) {
+          setSyncBanner('Sync sent! Check cell C1 in PortalData.', 'success');
+          showToast('Sync sent to Google Sheet.', 'success');
+        }
+      } catch (err) {
+        if (showFeedback) setSyncBanner('Push failed: ' + err.message, 'error');
+      }
+    }
+
+    function syncRecordToAccounts(tab, recordId, payload, nowIso) {
+      if (!tab || tab.id === 'cheque_details') return;
+      const defaultTabObj = DEFAULT_TABS.find(t => t.id === tab.id);
+      const ledgerType = tab.ledgerType || defaultTabObj?.ledgerType;
+      if (!ledgerType) return;
+
+      let amount = 0;
+      if (tab.id === 'building_activity') {
+        amount = Number(payload.totalAmount) || ((Number(payload.numKids) || 0) * (Number(payload.amountPerKid) || 0));
+      } else if (tab.id === 'move_in_out') {
+        amount = (Number(payload.amountPaid) || 0) + (Number(payload.depositAmount) || 0);
+      } else if (tab.id === 'car_parking_rental') {
+        amount = Number(payload.monthlyRent) || 0;
+      } else {
+        const currField = tab.fields.find(f => f.type === 'currency');
+        amount = currField ? (Number(payload[currField.key]) || 0) : 0;
+      }
+      if (!amount) return;
+
+      const name = payload.vendorName || payload.residentName || payload.name || payload.title || tab.name;
+      const date = payload.date || payload.dateOfPayment || nowIso.split('T')[0];
+      const remarks = payload.remarks || payload.description || `Auto-posted from ${tab.name}`;
+      const refKey = `tab:${tab.id}:${recordId}`;
+
+      if (!Array.isArray(appState.records.cheque_details)) appState.records.cheque_details = [];
+      const existingIdx = appState.records.cheque_details.findIndex(r => r.refKey === refKey);
+      const entry = {
+        id: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].id : ('acc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
+        refKey,
+        type: ledgerType,
+        sourceTab: tab.name,
+        name,
+        date,
+        amount,
+        remarks,
+        createdBy: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].createdBy : currentUser.username,
+        createdAt: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].createdAt : nowIso,
+        editedBy: existingIdx !== -1 ? currentUser.username : null,
+        editedAt: existingIdx !== -1 ? nowIso : null,
+        history: existingIdx !== -1 ? (appState.records.cheque_details[existingIdx].history || []) : []
+      };
+
+      if (existingIdx !== -1) appState.records.cheque_details[existingIdx] = entry;
+      else appState.records.cheque_details.unshift(entry);
+    }
+
+    function removeLinkedAccountsEntry(tabId, recordId) {
+      const refKey = `tab:${tabId}:${recordId}`;
+      appState.records.cheque_details = (appState.records.cheque_details || []).filter(r => r.refKey !== refKey);
+    }
+
+    function renderAll() {
+      renderTabBar();
+      const tab = appState.tabs.find(t => t.id === activeTabId) || appState.tabs[0];
+      if (tab) {
+        activeTabId = tab.id;
+        document.getElementById('active-tab-title').innerHTML = `<i class="fa-solid ${tab.icon || 'fa-folder'} text-amber-600"></i><span>${escapeHtml(tab.name)}</span>`;
+        document.getElementById('active-tab-desc').textContent = tab.desc || '';
+        document.getElementById('type-filter').classList.toggle('hidden', tab.id !== 'cheque_details');
+        populateMonthFilter(tab);
+        renderKPIs(tab);
+        renderTable();
+      }
+      updatePendingDeleteBadge();
+      updateSheetOpenButtons();
+    }
+
+    function renderTabBar() {
+      const bar = document.getElementById('tab-bar');
+      bar.innerHTML = appState.tabs.map(t => {
+        const isActive = t.id === activeTabId;
+        return `<button type="button" onclick="switchTab('${t.id}')" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${isActive ? 'bg-amber-500 text-slate-950 shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}">
+          <i class="fa-solid ${t.icon || 'fa-folder'}"></i><span>${escapeHtml(t.name)}</span>
+        </button>`;
+      }).join('') + `<button type="button" onclick="openNewTabModal()" class="shrink-0 px-3 py-2 rounded-xl text-xs font-semibold text-amber-400 hover:bg-slate-800 transition flex items-center gap-1">
+        <i class="fa-solid fa-plus"></i><span>New Tab</span>
+      </button>`;
+    }
+
+    function switchTab(id) {
+      activeTabId = id;
+      document.getElementById('search-input').value = '';
+      document.getElementById('month-filter').value = '';
+      document.getElementById('type-filter').value = '';
+      renderAll();
+    }
+
+    function populateMonthFilter(tab) {
+      const sel = document.getElementById('month-filter');
+      const currentVal = sel.value;
+      const rows = appState.records[tab.id] || [];
+      const months = new Set();
+      rows.forEach(r => {
+        const d = r.date || r.dateOfPayment || (r.createdAt || '').slice(0, 10);
+        if (d && d.length >= 7) months.add(d.slice(0, 7));
+      });
+      sel.innerHTML = `<option value="">All Months</option>` + Array.from(months).sort().reverse().map(m => `<option value="${m}">${m}</option>`).join('');
+      sel.value = currentVal;
+    }
+
+    function renderKPIs(tab) {
+      const container = document.getElementById('kpi-container');
+      const rows = appState.records[tab.id] || [];
+
+      if (tab.id === 'cheque_details') {
+        const credit = rows.filter(r => r.type === 'Credit').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const debit = rows.filter(r => r.type === 'Debit').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const net = credit - debit;
+        container.innerHTML = `
+          ${kpiCard('Total Entries', rows.length, 'fa-list', 'text-slate-700', 'bg-slate-100')}
+          ${kpiCard('Total Credit (Income)', formatINR(credit), 'fa-arrow-trend-up', 'text-emerald-700', 'bg-emerald-50')}
+          ${kpiCard('Total Debit (Payouts)', formatINR(debit), 'fa-arrow-trend-down', 'text-rose-700', 'bg-rose-50')}
+          ${kpiCard('Net Balance', formatINR(net), 'fa-scale-balanced', net >= 0 ? 'text-emerald-700' : 'text-rose-700', net >= 0 ? 'bg-emerald-50' : 'bg-rose-50')}
+        `;
+        return;
+      }
+
+      let totalAmount = 0;
+      rows.forEach(r => {
+        if (tab.id === 'building_activity') totalAmount += Number(r.totalAmount) || 0;
+        else if (tab.id === 'move_in_out') totalAmount += (Number(r.amountPaid) || 0) + (Number(r.depositAmount) || 0);
+        else if (tab.id === 'car_parking_rental') totalAmount += Number(r.monthlyRent) || 0;
+        else {
+          const cf = tab.fields.find(f => f.type === 'currency');
+          if (cf) totalAmount += Number(r[cf.key]) || 0;
+        }
+      });
+
+      const activeCount = tab.id === 'car_parking_rental' ? rows.filter(r => r.status === 'Active').length : rows.filter(r => (r.date || r.dateOfPayment || '').startsWith(new Date().toISOString().slice(0, 7))).length;
+      const lastUpdated = rows[0]?.createdAt ? new Date(rows[0].createdAt).toLocaleDateString('en-IN') : '—';
+
+      container.innerHTML = `
+        ${kpiCard('Total Records', rows.length, 'fa-database', 'text-slate-700', 'bg-slate-100')}
+        ${kpiCard('Total Amount', formatINR(totalAmount), 'fa-indian-rupee-sign', 'text-amber-700', 'bg-amber-50')}
+        ${kpiCard(tab.id === 'car_parking_rental' ? 'Active Slots' : 'This Month', activeCount, 'fa-calendar-check', 'text-sky-700', 'bg-sky-50')}
+        ${kpiCard('Latest Entry', lastUpdated, 'fa-clock', 'text-slate-700', 'bg-slate-100')}
+      `;
+    }
+
+    function kpiCard(label, value, icon, iconColor, bgColor) {
+      return `<div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-4 shadow-xs">
+        <div class="w-11 h-11 rounded-xl ${bgColor} ${iconColor} flex items-center justify-center text-lg shrink-0">
+          <i class="fa-solid ${icon}"></i>
+        </div>
+        <div class="min-w-0">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">${escapeHtml(label)}</p>
+          <p class="text-lg font-bold text-slate-900 truncate">${escapeHtml(value)}</p>
+        </div>
+      </div>`;
+    }
+
+    function getFilteredRows(tab) {
+      const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const month = document.getElementById('month-filter').value;
+      const typeF = document.getElementById('type-filter').value;
+      return (appState.records[tab.id] || []).filter(r => {
+        if (month) {
+          const d = r.date || r.dateOfPayment || (r.createdAt || '').slice(0, 10);
+          if (!d.startsWith(month)) return false;
+        }
+        if (tab.id === 'cheque_details' && typeF && r.type !== typeF) return false;
+        if (q) {
+          const hay = JSON.stringify(r).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderTable() {
+      const tab = appState.tabs.find(t => t.id === activeTabId);
+      if (!tab) return;
+      const head = document.getElementById('table-head');
+      const body = document.getElementById('table-body');
+      const empty = document.getElementById('table-empty');
+
+      head.innerHTML = `<tr>${tab.fields.map(f => `<th class="px-4 py-3 whitespace-nowrap">${escapeHtml(f.label)}</th>`).join('')}<th class="px-4 py-3 text-right whitespace-nowrap">Actions</th></tr>`;
+      const rows = getFilteredRows(tab);
+
+      if (rows.length === 0) {
+        body.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      body.innerHTML = rows.map(r => {
+        const tds = tab.fields.map(f => {
+          const val = r[f.key];
+          if (f.type === 'currency' || f.type === 'computed') {
+            return `<td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">${formatINR(val)}</td>`;
+          }
+          if (f.type === 'url' && val) {
+            return `<td class="px-4 py-3 whitespace-nowrap"><a href="${escapeHtml(val)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-semibold"><i class="fa-solid fa-up-right-from-square"></i> View Proof</a></td>`;
+          }
+          if (tab.id === 'cheque_details' && f.key === 'type') {
+            const cls = val === 'Credit' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200';
+            return `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold ${cls}">${escapeHtml(val || 'Debit')}</span></td>`;
+          }
+          return `<td class="px-4 py-3 text-slate-700 max-w-xs truncate" title="${escapeHtml(val ?? '')}">${escapeHtml(val ?? '—')}</td>`;
+        }).join('');
+
+        return `<tr class="hover:bg-slate-50 transition">
+          ${tds}
+          <td class="px-4 py-3 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1">
+              <button type="button" onclick="openVoucherFromRow('${r.id}')" title="Generate Voucher" class="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50"><i class="fa-solid fa-receipt"></i></button>
+              <button type="button" onclick="openRecordModal('${r.id}')" title="Edit" class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button type="button" onclick="requestOrDeleteRecord('${r.id}')" title="Delete" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openRecordModal(recordId = null) {
+      const tab = appState.tabs.find(t => t.id === activeTabId);
+      if (!tab) return;
+      editingRecordId = recordId;
+      const existing = recordId ? (appState.records[tab.id] || []).find(r => r.id === recordId) : null;
+      document.getElementById('record-modal-title').textContent = existing ? `Edit ${tab.name} Record` : `Add ${tab.name} Record`;
+
+      const fieldsDiv = document.getElementById('record-form-fields');
+      fieldsDiv.innerHTML = tab.fields.filter(f => f.type !== 'computed').map(f => {
+        const val = existing ? (existing[f.key] ?? '') : (f.type === 'date' ? new Date().toISOString().split('T')[0] : '');
+        const reqAttr = f.required ? 'required' : '';
+        if (f.type === 'textarea') {
+          return `<div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">${escapeHtml(f.label)}${f.required ? ' *' : ''}</label><textarea id="field-${f.key}" rows="2" ${reqAttr} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">${escapeHtml(val)}</textarea></div>`;
+        }
+        if (f.type === 'select') {
+          const opts = (f.options || []).map(o => `<option value="${escapeHtml(o)}" ${val === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
+          return `<div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">${escapeHtml(f.label)}${f.required ? ' *' : ''}</label><select id="field-${f.key}" ${reqAttr} class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">${opts}</select></div>`;
+        }
+        const inputType = f.type === 'currency' || f.type === 'number' ? 'number' : (f.type === 'date' ? 'date' : (f.type === 'url' ? 'url' : 'text'));
+        const step = f.type === 'currency' ? 'step="0.01"' : '';
+        return `<div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">${escapeHtml(f.label)}${f.required ? ' *' : ''}</label><input id="field-${f.key}" type="${inputType}" ${step} value="${escapeHtml(val)}" ${reqAttr} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" /></div>`;
+      }).join('');
+
+      const reasonWrap = document.getElementById('edit-reason-wrapper');
+      const reasonInput = document.getElementById('field-editReason');
+      reasonWrap.classList.toggle('hidden', !existing);
+      reasonInput.value = '';
+      reasonInput.required = !!existing;
+
+      document.getElementById('record-modal').classList.remove('hidden');
+    }
+
+    function closeRecordModal() {
+      document.getElementById('record-modal').classList.add('hidden');
+      editingRecordId = null;
+    }
+
+    document.getElementById('record-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const tab = appState.tabs.find(t => t.id === activeTabId);
+      if (!tab) return;
+      const payload = {};
+      tab.fields.filter(f => f.type !== 'computed').forEach(f => {
+        const el = document.getElementById(`field-${f.key}`);
+        if (!el) return;
+        payload[f.key] = (f.type === 'currency' || f.type === 'number') ? (Number(el.value) || 0) : el.value.trim();
+      });
+      if (tab.id === 'building_activity') {
+        payload.totalAmount = (Number(payload.numKids) || 0) * (Number(payload.amountPerKid) || 0);
+      }
+
+      const nowIso = new Date().toISOString();
+      if (!Array.isArray(appState.records[tab.id])) appState.records[tab.id] = [];
+
+      if (editingRecordId) {
+        const editReason = document.getElementById('field-editReason').value.trim();
+        const idx = appState.records[tab.id].findIndex(r => r.id === editingRecordId);
+        if (idx !== -1) {
+          const existing = appState.records[tab.id][idx];
+          const history = Array.isArray(existing.history) ? [...existing.history] : [];
+          history.unshift({ editedBy: currentUser.username, editedAt: nowIso, editReason });
+          appState.records[tab.id][idx] = { ...existing, ...payload, editedBy: currentUser.username, editedAt: nowIso, editReason, history };
+          syncRecordToAccounts(tab, existing.id, payload, nowIso);
+          appendActivityLog('EDIT', tab.name, `Edited record (${editReason})`);
+          showToast('Record updated successfully.', 'success');
+        }
+      } else {
+        const newId = 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        appState.records[tab.id].unshift({ id: newId, ...payload, createdBy: currentUser.username, createdAt: nowIso, editedBy: null, editedAt: null, history: [] });
+        syncRecordToAccounts(tab, newId, payload, nowIso);
+        appendActivityLog('CREATE', tab.name, `Added new record in ${tab.name}`);
+        showToast('New record saved successfully.', 'success');
+      }
+
+      persistState();
+      closeRecordModal();
+      renderAll();
+    });
+
+    function requestOrDeleteRecord(recordId) {
+      const tab = appState.tabs.find(t => t.id === activeTabId);
+      if (!tab) return;
+      if (currentUser?.role === 'Manager' || currentUser?.role === 'Committee') {
+        appState.records[tab.id] = (appState.records[tab.id] || []).filter(r => r.id !== recordId);
+        removeLinkedAccountsEntry(tab.id, recordId);
+        appendActivityLog('DELETE', tab.name, `Deleted record ${recordId}`);
+        persistState();
+        renderAll();
+        showToast('Record deleted.', 'success');
+      } else {
+        const rec = (appState.records[tab.id] || []).find(r => r.id === recordId);
+        appState.deleteRequests.unshift({
+          id: 'del_' + Date.now(),
+          tabId: tab.id,
+          tabName: tab.name,
+          recordId,
+          summary: rec ? (rec.vendorName || rec.residentName || rec.name || rec.title || recordId) : recordId,
+          requestedBy: currentUser?.username || 'Staff',
+          requestedAt: new Date().toISOString(),
+          status: 'Pending'
+        });
+        appendActivityLog('DELETE_REQUEST', tab.name, `Requested deletion of ${recordId}`);
+        persistState();
+        updatePendingDeleteBadge();
+        showToast('Delete request submitted for approval.', 'info');
+      }
+    }
+
+    function updatePendingDeleteBadge() {
+      const pending = (appState.deleteRequests || []).filter(r => r.status === 'Pending').length;
+      const badge = document.getElementById('pending-delete-badge');
+      badge.textContent = pending;
+      badge.classList.toggle('hidden', pending === 0);
+    }
+
+    function openDeleteRequestsModal() {
+      const list = document.getElementById('delete-requests-list');
+      const reqs = appState.deleteRequests || [];
+      if (reqs.length === 0) {
+        list.innerHTML = `<p class="text-center text-slate-400 py-8">No delete requests yet.</p>`;
+      } else {
+        list.innerHTML = reqs.map(r => `<div class="border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <p class="font-semibold text-slate-900">${escapeHtml(r.summary)} <span class="text-xs font-normal text-slate-500">(${escapeHtml(r.tabName)})</span></p>
+            <p class="text-xs text-slate-500">Requested by ${escapeHtml(r.requestedBy)} • Status: <strong>${escapeHtml(r.status)}</strong></p>
+          </div>
+          ${r.status === 'Pending' ? `<div class="flex gap-2">
+            <button type="button" onclick="approveDeleteRequest('${r.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Approve</button>
+            <button type="button" onclick="rejectDeleteRequest('${r.id}')" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-semibold">Reject</button>
+          </div>` : ''}
+        </div>`).join('');
+      }
+      document.getElementById('delete-requests-modal').classList.remove('hidden');
+    }
+
+    function closeDeleteRequestsModal() {
+      document.getElementById('delete-requests-modal').classList.add('hidden');
+    }
+
+    function approveDeleteRequest(reqId) {
+      const req = (appState.deleteRequests || []).find(r => r.id === reqId);
+      if (!req) return;
+      appState.records[req.tabId] = (appState.records[req.tabId] || []).filter(r => r.id !== req.recordId);
+      removeLinkedAccountsEntry(req.tabId, req.recordId);
+      req.status = 'Approved';
+      appendActivityLog('DELETE_APPROVED', req.tabName, `Approved deletion of ${req.summary}`);
+      persistState();
+      openDeleteRequestsModal();
+      renderAll();
+      showToast('Delete request approved.', 'success');
+    }
+
+    function rejectDeleteRequest(reqId) {
+      const req = (appState.deleteRequests || []).find(r => r.id === reqId);
+      if (!req) return;
+      req.status = 'Rejected';
+      appendActivityLog('DELETE_REJECTED', req.tabName, `Rejected deletion of ${req.summary}`);
+      persistState();
+      openDeleteRequestsModal();
+      updatePendingDeleteBadge();
+      showToast('Delete request rejected.', 'info');
+    }
+
+    function openVoucherModal(prefill = {}) {
+      const tab = appState.tabs.find(t => t.id === activeTabId);
+      document.getElementById('v-no').value = prefill.no || ('VCH-' + String(Math.floor(1000 + Math.random() * 9000)));
+      document.getElementById('v-date').value = prefill.date || new Date().toISOString().split('T')[0];
+      document.getElementById('v-payee').value = prefill.payee || '';
+      document.getElementById('v-amount').value = prefill.amount || '';
+      document.getElementById('v-activity').value = prefill.activity || (tab ? tab.name : '');
+      document.getElementById('v-mode').value = prefill.mode || 'UPI';
+      document.getElementById('v-desc').value = prefill.desc || '';
+      document.getElementById('v-ledger-type').value = prefill.ledgerType || 'Debit';
+      document.getElementById('v-post-accounts').checked = true;
+      updateVoucherPreview();
+      document.getElementById('voucher-modal').classList.remove('hidden');
+    }
+
+    function openVoucherFromRow(recordId) {
+      const tab = appState.tabs.find(t => t.id === activeTabId);
+      const r = (appState.records[tab.id] || []).find(x => x.id === recordId);
+      if (!r) return;
+      openVoucherModal({
+        date: r.date || r.dateOfPayment || new Date().toISOString().split('T')[0],
+        payee: r.vendorName || r.residentName || r.name || r.title || '',
+        amount: r.totalAmount || r.amount || r.monthlyRent || r.amountPaid || '',
+        activity: r.activityType || tab.name,
+        mode: r.paymentMode || 'UPI',
+        desc: r.remarks || r.description || '',
+        ledgerType: r.type || tab.ledgerType || 'Debit'
+      });
+    }
+
+    function closeVoucherModal() {
+      document.getElementById('voucher-modal').classList.add('hidden');
+    }
+
+    function updateVoucherPreview() {
+      document.getElementById('vp-no').textContent = document.getElementById('v-no').value || 'VCH-0000';
+      document.getElementById('vp-date').textContent = document.getElementById('v-date').value || '-';
+      document.getElementById('vp-payee').textContent = document.getElementById('v-payee').value || '-';
+      document.getElementById('vp-mode').textContent = document.getElementById('v-mode').value || '-';
+      document.getElementById('vp-activity').textContent = document.getElementById('v-activity').value || '-';
+      document.getElementById('vp-desc').textContent = document.getElementById('v-desc').value || '-';
+      document.getElementById('vp-amount').textContent = formatINR(document.getElementById('v-amount').value);
+      const lt = document.getElementById('v-ledger-type').value || 'Debit';
+      const badge = document.getElementById('vp-ledger');
+      badge.textContent = lt;
+      badge.className = `inline-block mt-1 px-2 py-0.5 rounded font-semibold text-[10px] ${lt === 'Credit' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`;
+    }
+
+    function printVoucher() {
+      updateVoucherPreview();
+      window.print();
+    }
+
+    function saveVoucherToAccountsAndPrint() {
+      const voucherNo = document.getElementById('v-no').value.trim() || 'VOUCHER';
+      const date = document.getElementById('v-date').value || new Date().toISOString().split('T')[0];
+      const payee = document.getElementById('v-payee').value.trim() || 'General Payee';
+      const amount = Number(document.getElementById('v-amount').value) || 0;
+      const activity = document.getElementById('v-activity').value.trim() || 'Activity';
+      const mode = document.getElementById('v-mode').value || 'UPI';
+      const desc = document.getElementById('v-desc').value.trim();
+      const ledgerType = document.getElementById('v-ledger-type').value || 'Debit';
+      const shouldPost = document.getElementById('v-post-accounts').checked;
+
+      if (shouldPost && amount > 0) {
+        if (!Array.isArray(appState.records.cheque_details)) appState.records.cheque_details = [];
+        const nowIso = new Date().toISOString();
+        const refKey = `voucher:${voucherNo}`;
+        const existingIdx = appState.records.cheque_details.findIndex(r => r.refKey === refKey);
+        const entry = {
+          id: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].id : ('vch_' + Date.now()),
+          refKey,
+          type: ledgerType,
+          sourceTab: 'Voucher',
+          name: payee,
+          date,
+          amount,
+          remarks: `${voucherNo} • ${activity} (${mode})${desc ? ' — ' + desc : ''}`,
+          createdBy: currentUser?.username || 'System',
+          createdAt: nowIso,
+          editedBy: null,
+          editedAt: null,
+          history: []
+        };
+        if (existingIdx !== -1) appState.records.cheque_details[existingIdx] = entry;
+        else appState.records.cheque_details.unshift(entry);
+        appendActivityLog('CREATE', 'Accounts', `Voucher ${voucherNo} posted as ${ledgerType} (${formatINR(amount)})`);
+        persistState();
+        renderAll();
+        showToast(`Voucher ${voucherNo} posted to Accounts as ${ledgerType}.`, 'success');
+      }
+      printVoucher();
+    }
+
+    function openAnalyticsModal() {
+      const acc = appState.records.cheque_details || [];
+      const credit = acc.filter(r => r.type === 'Credit').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const debit = acc.filter(r => r.type === 'Debit').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      document.getElementById('analytics-kpis').innerHTML = `
+        ${kpiCard('Total Credit', formatINR(credit), 'fa-arrow-trend-up', 'text-emerald-700', 'bg-emerald-50')}
+        ${kpiCard('Total Debit', formatINR(debit), 'fa-arrow-trend-down', 'text-rose-700', 'bg-rose-50')}
+        ${kpiCard('Net Balance', formatINR(credit - debit), 'fa-scale-balanced', 'text-slate-700', 'bg-slate-100')}
+      `;
+
+      const maxCount = Math.max(1, ...appState.tabs.map(t => (appState.records[t.id] || []).length));
+      document.getElementById('analytics-bars').innerHTML = appState.tabs.map(t => {
+        const cnt = (appState.records[t.id] || []).length;
+        const pct = Math.round((cnt / maxCount) * 100);
+        return `<div class="text-xs">
+          <div class="flex justify-between mb-1"><span class="font-medium text-slate-700">${escapeHtml(t.name)}</span><span class="font-semibold text-slate-900">${cnt}</span></div>
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-amber-500 rounded-full" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('');
+
+      const logs = appState.activityLogs || [];
+      document.getElementById('activity-log-list').innerHTML = logs.length === 0
+        ? `<div class="p-4 text-center text-slate-400">No activity recorded yet.</div>`
+        : logs.slice(0, 100).map(l => `<div class="p-3 flex items-center justify-between gap-2">
+            <div><span class="font-bold text-slate-800">${escapeHtml(l.action)}</span> • <span class="text-slate-600">${escapeHtml(l.tabName)}</span> — ${escapeHtml(l.summary)}</div>
+            <div class="text-[11px] text-slate-400 shrink-0">${escapeHtml(l.actor)} • ${new Date(l.timestamp).toLocaleString('en-IN')}</div>
+          </div>`).join('');
+
+      document.getElementById('analytics-modal').classList.remove('hidden');
+    }
+
+    function closeAnalyticsModal() {
+      document.getElementById('analytics-modal').classList.add('hidden');
+    }
+
+    function openNewTabModal() {
+      document.getElementById('new-tab-name').value = '';
+      document.getElementById('new-tab-desc').value = '';
+      document.getElementById('new-tab-modal').classList.remove('hidden');
+    }
+
+    function closeNewTabModal() {
+      document.getElementById('new-tab-modal').classList.add('hidden');
+    }
+
+    document.getElementById('new-tab-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const name = document.getElementById('new-tab-name').value.trim();
+      const desc = document.getElementById('new-tab-desc').value.trim();
+      const ledgerType = document.getElementById('new-tab-ledger').value;
+      if (!name) return;
+      const id = 'custom_' + Date.now();
+      appState.tabs.splice(Math.max(0, appState.tabs.length - 1), 0, {
+        id,
+        name,
+        icon: 'fa-folder',
+        desc: desc || `Custom records for ${name}`,
+        isCustom: true,
+        ledgerType: ledgerType || undefined,
+        fields: [
+          { key: 'name', label: 'Title / Name', type: 'text', required: true },
+          { key: 'date', label: 'Date', type: 'date', required: true },
+          { key: 'amount', label: 'Amount (₹)', type: 'currency', required: false },
+          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
+        ]
+      });
+      appState.records[id] = [];
+      appendActivityLog('CREATE_TAB', name, `Created custom tab "${name}"`);
+      persistState();
+      closeNewTabModal();
+      switchTab(id);
+      showToast(`Custom tab "${name}" created.`, 'success');
+    });
+
+    function exportCurrentTabCSV() {
+      const tab = appState.tabs.find(t => t.id === activeTabId);
+      if (!tab) return;
+      const rows = getFilteredRows(tab);
+      const headers = tab.fields.map(f => `"${f.label.replace(/"/g, '""')}"`).join(',');
+      const lines = rows.map(r => tab.fields.map(f => `"${String(r[f.key] ?? '').replace(/"/g, '""')}"`).join(','));
+      downloadCSV([headers, ...lines].join('\n'), `${tab.id}.csv`);
+    }
+
+    function handleExcelImport(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel parser library failed to load. Check your internet connection.', 'error');
+        return;
+      }
+
+      const tab = appState.tabs.find(t => t.id === activeTabId);
+      if (!tab) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+          const sheetName = workbook.SheetNames[0];
+          const sheet = workbook.Sheets[sheetName];
+          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+          if (!rows.length) {
+            showToast('No rows found in the selected file.', 'error');
+            return;
+          }
+
+          if (!Array.isArray(appState.records[tab.id])) appState.records[tab.id] = [];
+          const nowIso = new Date().toISOString();
+          let importedCount = 0;
+
+          const normalizeKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+          rows.forEach((rawRow, idx) => {
+            const normRow = {};
+            Object.keys(rawRow).forEach(k => {
+              normRow[normalizeKey(k)] = rawRow[k];
+            });
+
+            const payload = {};
+            let hasAnyValue = false;
+
+            tab.fields.filter(f => f.type !== 'computed').forEach(f => {
+              const rawVal = normRow[normalizeKey(f.label)] !== undefined
+                ? normRow[normalizeKey(f.label)]
+                : (normRow[normalizeKey(f.key)] !== undefined ? normRow[normalizeKey(f.key)] : '');
+
+              if (f.type === 'currency' || f.type === 'number') {
+                const cleaned = String(rawVal ?? '').replace(/[^0-9.-]/g, '');
+                payload[f.key] = cleaned ? (Number(cleaned) || 0) : 0;
+              } else if (f.type === 'date') {
+                if (rawVal instanceof Date && !isNaN(rawVal)) {
+                  payload[f.key] = rawVal.toISOString().split('T')[0];
+                } else {
+                  const s = String(rawVal ?? '').trim();
+                  payload[f.key] = s || nowIso.split('T')[0];
+                }
+              } else {
+                payload[f.key] = String(rawVal ?? '').trim();
+              }
+
+              if (payload[f.key] !== '' && payload[f.key] !== 0) hasAnyValue = true;
+            });
+
+            if (!hasAnyValue) return;
+
+            if (tab.id === 'building_activity') {
+              payload.totalAmount = (Number(payload.numKids) || 0) * (Number(payload.amountPerKid) || 0);
+            }
+
+            const newId = 'imp_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5);
+            appState.records[tab.id].unshift({
+              id: newId,
+              ...payload,
+              createdBy: currentUser?.username || 'Excel Import',
+              createdAt: nowIso,
+              editedBy: null,
+              editedAt: null,
+              history: []
+            });
+            syncRecordToAccounts(tab, newId, payload, nowIso);
+            importedCount++;
+          });
+
+          if (importedCount === 0) {
+            showToast('No matching columns found. Use headers matching this tab (export CSV for a template).', 'error');
+            return;
+          }
+
+          appendActivityLog('IMPORT', tab.name, `Imported ${importedCount} rows from ${file.name}`);
+          persistState();
+          renderAll();
+          showToast(`Imported ${importedCount} record(s) into ${tab.name}!`, 'success');
+        } catch (err) {
+          console.error('Excel import error:', err);
+          showToast('Failed to import file: ' + err.message, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function downloadCSV(content, filename) {
+      const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('login-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errorEl = document.getElementById('login-error');
+
+      // Map User IDs (case-insensitive) to their role and password
+      const USER_ACCOUNTS = {
+        manager: { role: 'Manager', password: 'manager123' },
+        committee: { role: 'Committee', password: 'committee123' },
+        resident: { role: 'Resident', password: 'resident123' }
+      };
+
+      if (!username) return;
+      const account = USER_ACCOUNTS[username.toLowerCase()];
+      if (!account) {
+        errorEl.textContent = 'Unknown User ID. Use manager, committee, or resident.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      if (password !== account.password) {
+        errorEl.textContent = 'Invalid password for this User ID.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      errorEl.classList.add('hidden');
+      document.getElementById('login-password').value = '';
+      currentUser = { username, role: account.role };
+      localStorage.setItem(USER_KEY, JSON.stringify(currentUser));
+      if (account.role === 'Resident') {
+        openResidentView(false);
+      } else {
+        showApp();
+      }
+    });
+
+    function handleLogout() {
+      localStorage.removeItem(USER_KEY);
+      currentUser = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    function showApp() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('resident-view').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('current-user-label').textContent = `${currentUser.username} (${currentUser.role})`;
+      renderAll();
+    }
+
+    function openResidentView(fromApp = false) {
+      residentOpenedFromApp = !!fromApp;
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('resident-view').classList.remove('hidden');
+      document.getElementById('resident-back-label').textContent = fromApp ? 'Back to Portal' : 'Back to Login';
+      renderResidentUpdates();
+    }
+
+    function closeResidentView() {
+      document.getElementById('resident-view').classList.add('hidden');
+      if (residentOpenedFromApp && currentUser) {
+        document.getElementById('app-shell').classList.remove('hidden');
+      } else {
+        document.getElementById('login-screen').classList.remove('hidden');
+      }
+    }
+
+    async function refreshResidentView() {
+      loadState();
+      const gasUrl = getSyncSettings().gasUrl;
+      if (gasUrl) {
+        await pullFromGoogleSheet(false);
+      }
+      renderResidentUpdates();
+      showToast('Project updates refreshed.', 'success');
+    }
+
+    function renderResidentUpdates() {
+      const allProjects = Array.isArray(appState?.records?.updates_activities)
+        ? appState.records.updates_activities
+        : [];
+      const q = (document.getElementById('resident-search')?.value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('resident-status-filter')?.value || '';
+
+      const planned = allProjects.filter(p => p.status === 'Planned').length;
+      const inProgress = allProjects.filter(p => p.status === 'In Progress').length;
+      const completed = allProjects.filter(p => p.status === 'Completed').length;
+
+      document.getElementById('resident-kpis').innerHTML = `
+        ${kpiCard('Total Projects', allProjects.length, 'fa-clipboard-list', 'text-slate-700', 'bg-slate-100')}
+        ${kpiCard('Planned', planned, 'fa-calendar-days', 'text-sky-700', 'bg-sky-50')}
+        ${kpiCard('In Progress', inProgress, 'fa-person-digging', 'text-amber-700', 'bg-amber-50')}
+        ${kpiCard('Completed', completed, 'fa-circle-check', 'text-emerald-700', 'bg-emerald-50')}
+      `;
+
+      const filtered = allProjects.filter(p => {
+        if (statusFilter && p.status !== statusFilter) return false;
+        if (q) {
+          const hay = `${p.title || ''} ${p.description || ''} ${p.remarks || ''} ${p.status || ''} ${p.date || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const grid = document.getElementById('resident-projects-grid');
+      const empty = document.getElementById('resident-empty');
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      const badgeClass = (status) => {
+        if (status === 'Completed') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (status === 'In Progress') return 'bg-amber-50 text-amber-700 border-amber-200';
+        return 'bg-sky-50 text-sky-700 border-sky-200';
+      };
+
+      grid.innerHTML = filtered.map(p => `
+        <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-3">
+            <h3 class="text-base font-bold text-slate-900 leading-snug">${escapeHtml(p.title || 'Untitled Update')}</h3>
+            <span class="shrink-0 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${badgeClass(p.status)}">
+              ${escapeHtml(p.status || 'Planned')}
+            </span>
+          </div>
+          <p class="text-sm text-slate-600 leading-relaxed whitespace-pre-line">${escapeHtml(p.description || 'No description provided.')}</p>
+          ${p.remarks ? `<p class="text-xs text-slate-500 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2"><strong>Note:</strong> ${escapeHtml(p.remarks)}</p>` : ''}
+          <div class="pt-2 mt-auto border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+            <span><i class="fa-regular fa-calendar mr-1"></i>${escapeHtml(p.date || '—')}</span>
+            <span>Updated ${p.editedAt ? new Date(p.editedAt).toLocaleDateString('en-IN') : (p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-IN') : '—')}</span>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    // Boot
+    (function init() {
+      loadState();
+      try {
+        const savedUser = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
+        if (savedUser && savedUser.username) {
+          currentUser = savedUser;
+          if (currentUser.role === 'Resident') {
+            openResidentView(false);
+          } else {
+            showApp();
+          }
+        }
+      } catch {
+        // stay on login screen
+      }
+    })();
+  </script>
+</body>
+</html>
