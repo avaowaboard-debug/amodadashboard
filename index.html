@@ -65,7 +65,7 @@
           </button>
         </div>
         <p class="text-center text-xs text-slate-400">
-          Data is saved locally and syncs to Google Sheets when configured.
+          Data is saved locally and syncs to Google Sheets in the background.
         </p>
       </form>
     </div>
@@ -86,7 +86,7 @@
         </div>
         <div class="flex items-center gap-2">
           <button type="button" onclick="refreshResidentView()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition flex items-center gap-1.5">
-            <i class="fa-solid fa-rotate"></i><span>Refresh</span>
+            <i class="fa-solid fa-rotate"></i><span>Retrieve</span>
           </button>
           <button id="resident-back-btn" type="button" onclick="closeResidentView()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
             <i class="fa-solid fa-arrow-left"></i><span id="resident-back-label">Back to Login</span>
@@ -143,24 +143,17 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="openResidentView(true)" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold transition flex items-center gap-1.5">
-            <i class="fa-solid fa-house-user"></i><span class="hidden sm:inline">Resident View</span>
-          </button>
-          <button id="header-open-sheet-btn" type="button" onclick="openConfiguredSheet()" class="hidden px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
-            <i class="fa-solid fa-table"></i><span class="hidden sm:inline">Open Sheet</span>
-          </button>
-          <button type="button" onclick="openVoucherModal()" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
-            <i class="fa-solid fa-receipt"></i><span>Voucher</span>
+          <button type="button" onclick="switchTab('cheque_details')" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-scale-balanced"></i><span>Accounts</span>
           </button>
           <button type="button" onclick="openAnalyticsModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition flex items-center gap-1.5">
             <i class="fa-solid fa-chart-line"></i><span class="hidden sm:inline">Logs &amp; Analytics</span>
           </button>
-          <button type="button" onclick="openDeleteRequestsModal()" class="relative px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition flex items-center gap-1.5">
-            <i class="fa-solid fa-trash-can-arrow-up"></i><span class="hidden sm:inline">Requests</span>
-            <span id="pending-delete-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          <button type="button" onclick="pushToGoogleSheet(true)" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-cloud-arrow-up"></i><span>Save to Sheet</span>
           </button>
-          <button type="button" onclick="openCloudSyncModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition flex items-center gap-1.5">
-            <i class="fa-solid fa-cloud-arrow-up"></i><span class="hidden sm:inline">Google Sheet</span>
+          <button type="button" onclick="pullFromGoogleSheet(true)" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-cloud-arrow-down"></i><span>Retrieve</span>
           </button>
           <button type="button" onclick="handleLogout()" title="Sign out" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-xs transition">
             <i class="fa-solid fa-right-from-bracket"></i>
@@ -352,52 +345,12 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onclick="closeVoucherModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">Close</button>
-          <button type="button" onclick="saveVoucherToAccountsAndPrint()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
-            <i class="fa-solid fa-scale-balanced"></i> Record in Accounts &amp; Print
+          <button type="button" onclick="saveVoucherToAccounts()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-floppy-disk"></i> Save
           </button>
           <button type="button" onclick="printVoucher()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
-            <i class="fa-solid fa-print"></i> Print / Save PDF
+            <i class="fa-solid fa-print"></i> Print
           </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Google Sheet Cloud Sync Modal -->
-  <div id="cloud-sync-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
-      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
-        <div>
-          <h3 class="text-base font-bold">Google Sheet Cloud Sync</h3>
-          <p class="text-xs text-slate-300">Connect your Apps Script Web App (/exec) and Sheet link</p>
-        </div>
-        <button type="button" onclick="closeCloudSyncModal()" class="text-slate-300 hover:text-white">
-          <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
-      </div>
-      <div class="p-6 space-y-4">
-        <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Apps Script Web App URL</label>
-          <input id="gas-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Google Sheet Link (Optional)</label>
-          <div class="flex gap-2">
-            <input id="sheet-url-input" type="url" oninput="updateSheetOpenButtons()" placeholder="https://docs.google.com/spreadsheets/d/..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            <button type="button" onclick="openConfiguredSheet()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">Open</button>
-          </div>
-        </div>
-        <div id="sync-status-banner" class="text-xs px-3 py-2 rounded-xl bg-slate-100 text-slate-700">
-          Ready to test or sync.
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onclick="saveCloudSyncSettings()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">Save Settings</button>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="testGoogleSheetConnection()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">Test</button>
-            <button type="button" onclick="pullFromGoogleSheet(true)" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition">Pull Now</button>
-            <button type="button" onclick="pushToGoogleSheet(true)" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">Push Now</button>
-          </div>
         </div>
       </div>
     </div>
@@ -486,6 +439,9 @@
     const STORAGE_KEY = 'amoda_valmark_portal_state_v2';
     const USER_KEY = 'amoda_valmark_portal_user_v2';
     const SYNC_SETTINGS_KEY = 'amoda_valmark_sync_settings_v2';
+
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxgQTrfGJzqIIJE0RUsW2ZCceguJzjLwTIrqmP9hp4hi6200ujInc76uMQDo3DGIzuo/exec';
+    const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZik3hg-H0_wmQG-rUXsaRK1ek58Hxjo/edit';
 
     const DEFAULT_TABS = [
       {
@@ -583,6 +539,23 @@
         ]
       },
       {
+        id: 'vouchers',
+        name: 'Voucher',
+        icon: 'fa-receipt',
+        desc: 'Create, view, and print payment or activity vouchers (auto-reflected in Accounts)',
+        isCustom: false,
+        fields: [
+          { key: 'voucherNo', label: 'Voucher No.', type: 'text', required: true },
+          { key: 'date', label: 'Date', type: 'date', required: true },
+          { key: 'payee', label: 'Payee / Party Name', type: 'text', required: true },
+          { key: 'activity', label: 'Activity / Purpose', type: 'text', required: false },
+          { key: 'mode', label: 'Payment Mode', type: 'text', required: false },
+          { key: 'ledgerType', label: 'Type', type: 'select', options: ['Debit', 'Credit'], required: true },
+          { key: 'amount', label: 'Amount (₹)', type: 'currency', required: true },
+          { key: 'remarks', label: 'Description / Remarks', type: 'textarea', required: false }
+        ]
+      },
+      {
         id: 'cheque_details',
         name: 'Accounts',
         icon: 'fa-scale-balanced',
@@ -604,6 +577,8 @@
     let activeTabId = 'advertisement';
     let editingRecordId = null;
     let residentOpenedFromApp = false;
+    let autoSyncTimer = null;
+
     function formatINR(num) {
       const n = Number(num) || 0;
       return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -634,7 +609,67 @@
       }, 3200);
     }
 
+    function getSyncSettings() {
+      const hasRealDefaultGas = DEFAULT_GAS_URL && !DEFAULT_GAS_URL.includes('YOUR_DEPLOY_ID');
+      try {
+        const saved = JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY) || '{}');
+        return {
+          gasUrl: saved.gasUrl || (hasRealDefaultGas ? DEFAULT_GAS_URL : ''),
+          sheetUrl: saved.sheetUrl || DEFAULT_SHEET_URL
+        };
+      } catch {
+        return {
+          gasUrl: hasRealDefaultGas ? DEFAULT_GAS_URL : '',
+          sheetUrl: DEFAULT_SHEET_URL
+        };
+      }
+    }
+
+    function updateSheetOpenButtons() {
+      const { sheetUrl } = getSyncSettings();
+      const headerBtn = document.getElementById('header-open-sheet-btn');
+      if (headerBtn) {
+        headerBtn.classList.toggle('hidden', !sheetUrl);
+      }
+    }
+
+    function openConfiguredSheet() {
+      const { sheetUrl } = getSyncSettings();
+      if (!sheetUrl) {
+        showToast('No Google Sheet link configured.', 'error');
+        return;
+      }
+      window.open(sheetUrl, '_blank', 'noopener,noreferrer');
+    }
+
+    function updateSyncBadge(status) {
+      const badge = document.getElementById('sync-badge');
+      if (!badge) return;
+      const map = {
+        local: { dot: 'bg-amber-400', text: 'Local' },
+        syncing: { dot: 'bg-sky-400 animate-pulse', text: 'Syncing...' },
+        synced: { dot: 'bg-emerald-400', text: 'Synced' },
+        error: { dot: 'bg-rose-400', text: 'Sync Error' }
+      };
+      const cfg = map[status] || map.local;
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${cfg.dot}"></span> ${cfg.text}`;
+    }
+
+    function scheduleAutoPush() {
+      const { gasUrl } = getSyncSettings();
+      if (!gasUrl) {
+        updateSyncBadge('local');
+        return;
+      }
+      if (autoSyncTimer) clearTimeout(autoSyncTimer);
+      updateSyncBadge('syncing');
+      autoSyncTimer = setTimeout(() => {
+        pushToGoogleSheet(false);
+      }, 1200);
+    }
+
     function loadState() {
+      appState = null;
       try {
         const localRaw = localStorage.getItem(STORAGE_KEY);
         if (localRaw) {
@@ -661,7 +696,6 @@
         };
       }
 
-      // Ensure all default tabs exist and Accounts is ordered last among built-ins
       DEFAULT_TABS.forEach(dt => {
         if (!appState.tabs.some(t => t.id === dt.id)) {
           appState.tabs.push({ ...dt });
@@ -678,11 +712,14 @@
         appState.tabs = appState.tabs.filter(t => t.id !== 'cheque_details');
         appState.tabs.push(accountsTab);
       }
+      deduplicateAccounts();
     }
 
-    function persistState() {
+    function persistState(skipAutoPush = false) {
       try {
+        deduplicateAccounts();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        if (!skipAutoPush) scheduleAutoPush();
       } catch (err) {
         console.error('Persist error:', err);
       }
@@ -702,102 +739,19 @@
         appState.activityLogs = appState.activityLogs.slice(0, 500);
       }
     }
-const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxgQTrfGJzqIIJE0RUsW2ZCceguJzjLwTIrqmP9hp4hi6200ujInc76uMQDo3DGIzuo/exec';
-const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZik3hg-H0_wmQG-rUXsaRK1ek58Hxjo/edit';
-    function getSyncSettings() {
-      try {
-    const saved = JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY) || '{}');
-    return {
-      gasUrl: saved.gasUrl || DEFAULT_GAS_URL,
-      sheetUrl: saved.sheetUrl || ''
-    };
-  } catch {
-    return { gasUrl: DEFAULT_GAS_URL, sheetUrl: DEFAULT_SHEET_URL };
-  }
-}
-
-    function saveCloudSyncSettings() {
-      const gasUrl = document.getElementById('gas-url-input').value.trim();
-      const sheetUrl = document.getElementById('sheet-url-input').value.trim();
-      localStorage.setItem(SYNC_SETTINGS_KEY, JSON.stringify({ gasUrl, sheetUrl }));
-      updateSheetOpenButtons();
-      setSyncBanner('Settings saved locally.', 'success');
-      showToast('Google Sheet settings saved.', 'success');
-    }
-
-    function updateSheetOpenButtons() {
-      const saved = getSyncSettings();
-      const inputEl = document.getElementById('sheet-url-input');
-      const sheetUrl = (inputEl && document.activeElement === inputEl) ? inputEl.value.trim() : (saved.sheetUrl || '');
-      const headerBtn = document.getElementById('header-open-sheet-btn');
-      if (headerBtn) {
-        headerBtn.classList.toggle('hidden', !sheetUrl);
-      }
-    }
-
-    function openConfiguredSheet() {
-      const inputUrl = document.getElementById('sheet-url-input')?.value.trim();
-      const savedUrl = getSyncSettings().sheetUrl || '';
-      const url = inputUrl || savedUrl;
-      if (!url) {
-        showToast('Please enter a Google Sheet link first.', 'error');
-        return;
-      }
-      window.open(url, '_blank', 'noopener,noreferrer');
-    }
-
-    function setSyncBanner(text, type = 'info') {
-      const el = document.getElementById('sync-status-banner');
-      if (!el) return;
-      const styles = {
-        success: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-        error: 'bg-rose-50 text-rose-700 border border-rose-200',
-        info: 'bg-slate-100 text-slate-700'
-      };
-      el.className = `text-xs px-3 py-2 rounded-xl ${styles[type] || styles.info}`;
-      el.textContent = text;
-    }
-
-    function openCloudSyncModal() {
-      const settings = getSyncSettings();
-      document.getElementById('gas-url-input').value = settings.gasUrl || '';
-      document.getElementById('sheet-url-input').value = settings.sheetUrl || '';
-      document.getElementById('cloud-sync-modal').classList.remove('hidden');
-    }
-
-    function closeCloudSyncModal() {
-      document.getElementById('cloud-sync-modal').classList.add('hidden');
-    }
-
-    async function testGoogleSheetConnection() {
-      const url = document.getElementById('gas-url-input').value.trim();
-      if (!url) {
-        setSyncBanner('Enter your Apps Script Web App (/exec) URL first.', 'error');
-        return;
-      }
-      setSyncBanner('Testing connection...', 'info');
-      try {
-        const res = await fetch(url);
-        const json = await res.json();
-        if (json && json.status === 'ok') {
-          setSyncBanner('Connection OK! Apps Script Web App responded cleanly.', 'success');
-          showToast('Google Sheet connection OK!', 'success');
-        } else {
-          setSyncBanner('Unexpected response: ' + JSON.stringify(json), 'error');
-        }
-      } catch (err) {
-        setSyncBanner('Connection failed: ' + err.message, 'error');
-      }
-    }
 
     async function pullFromGoogleSheet(showFeedback = false) {
-      const url = (document.getElementById('gas-url-input')?.value.trim()) || getSyncSettings().gasUrl;
-      if (!url) {
-        if (showFeedback) setSyncBanner('No Web App URL configured.', 'error');
+      const { gasUrl } = getSyncSettings();
+      if (!gasUrl) {
+        updateSyncBadge('local');
+        if (showFeedback) {
+          showToast('Set your Apps Script /exec URL in DEFAULT_GAS_URL to enable background sync.', 'error');
+        }
         return;
       }
+      updateSyncBadge('syncing');
       try {
-        const res = await fetch(url);
+        const res = await fetch(gasUrl);
         const json = await res.json();
         if (json && json.status === 'ok' && json.data && Array.isArray(json.data.tabs)) {
           appState = {
@@ -806,48 +760,113 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
             deleteRequests: Array.isArray(json.data.deleteRequests) ? json.data.deleteRequests : [],
             activityLogs: Array.isArray(json.data.activityLogs) ? json.data.activityLogs : []
           };
-          persistState();
-          renderAll();
-          if (showFeedback) {
-            setSyncBanner('Pulled latest records from Google Sheet.', 'success');
-            showToast('Pulled latest data from Google Sheet.', 'success');
+          DEFAULT_TABS.forEach(dt => {
+            if (!appState.tabs.some(t => t.id === dt.id)) appState.tabs.push({ ...dt });
+            if (!Array.isArray(appState.records[dt.id])) appState.records[dt.id] = [];
+          });
+          deduplicateAccounts();
+          persistState(true);
+          updateSyncBadge('synced');
+          if (!document.getElementById('app-shell').classList.contains('hidden')) {
+            renderAll();
           }
-        } else if (showFeedback) {
-          setSyncBanner('Sheet connected, but no saved portal data found yet.', 'info');
+          if (!document.getElementById('resident-view').classList.contains('hidden')) {
+            renderResidentUpdates();
+          }
+          if (showFeedback) {
+            showToast('Retrieved latest records from Google Sheet.', 'success');
+          }
+        } else {
+          updateSyncBadge('synced');
+          if (showFeedback) {
+            showToast('Connected to sheet, no saved portal snapshot yet.', 'info');
+          }
         }
       } catch (err) {
-        if (showFeedback) setSyncBanner('Pull failed: ' + err.message, 'error');
+        updateSyncBadge('error');
+        if (showFeedback) {
+          showToast('Retrieve failed: ' + err.message, 'error');
+        }
       }
     }
 
     async function pushToGoogleSheet(showFeedback = false) {
-      const url = (document.getElementById('gas-url-input')?.value.trim()) || getSyncSettings().gasUrl;
-      if (!url) {
-        if (showFeedback) setSyncBanner('No Web App URL configured.', 'error');
+      const { gasUrl } = getSyncSettings();
+      if (!gasUrl) {
+        updateSyncBadge('local');
+        if (showFeedback) {
+          showToast('Set your Apps Script /exec URL in DEFAULT_GAS_URL to save directly to Google Sheets.', 'error');
+        }
         return;
       }
+      updateSyncBadge('syncing');
       const bodyStr = JSON.stringify(appState);
       try {
         if (navigator.sendBeacon) {
           const blob = new Blob([bodyStr], { type: 'text/plain;charset=utf-8' });
-          navigator.sendBeacon(url, blob);
+          navigator.sendBeacon(gasUrl, blob);
         } else {
-          await fetch(url, {
+          await fetch(gasUrl, {
             method: 'POST',
             mode: 'no-cors',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: bodyStr
           });
         }
-        appendActivityLog('SYNC', 'Google Sheet', 'Pushed portal snapshot to Google Sheet');
-        persistState();
+        appendActivityLog('SYNC', 'Google Sheet', 'Saved portal snapshot to Google Sheet');
+        persistState(true);
+        updateSyncBadge('synced');
         if (showFeedback) {
-          setSyncBanner('Sync sent! Check cell C1 in PortalData.', 'success');
-          showToast('Sync sent to Google Sheet.', 'success');
+          showToast('Saved to Google Sheet in the background.', 'success');
         }
       } catch (err) {
-        if (showFeedback) setSyncBanner('Push failed: ' + err.message, 'error');
+        updateSyncBadge('error');
+        if (showFeedback) {
+          showToast('Save to Sheet failed: ' + err.message, 'error');
+        }
       }
+    }
+
+    function getAccountSignature(entry) {
+      const type = String(entry.type || 'Debit').trim().toLowerCase();
+      const date = String(entry.date || '').trim();
+      const amount = (Number(entry.amount) || 0).toFixed(2);
+      const name = String(entry.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      return `${type}|${date}|${amount}|${name}`;
+    }
+
+    function deduplicateAccounts() {
+      if (!appState || !appState.records || !Array.isArray(appState.records.cheque_details)) return 0;
+      const seenRefKeys = new Set();
+      const seenSignatures = new Set();
+      const cleaned = [];
+      let removed = 0;
+
+      const sorted = [...appState.records.cheque_details].sort((a, b) => {
+        const ta = new Date(a.editedAt || a.createdAt || 0).getTime();
+        const tb = new Date(b.editedAt || b.createdAt || 0).getTime();
+        return tb - ta;
+      });
+
+      for (const entry of sorted) {
+        if (entry.refKey) {
+          if (seenRefKeys.has(entry.refKey)) {
+            removed++;
+            continue;
+          }
+          seenRefKeys.add(entry.refKey);
+        }
+        const sig = getAccountSignature(entry);
+        if (seenSignatures.has(sig)) {
+          removed++;
+          continue;
+        }
+        seenSignatures.add(sig);
+        cleaned.push(entry);
+      }
+
+      appState.records.cheque_details = cleaned;
+      return removed;
     }
 
     function syncRecordToAccounts(tab, recordId, payload, nowIso) {
@@ -875,7 +894,8 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
       const refKey = `tab:${tab.id}:${recordId}`;
 
       if (!Array.isArray(appState.records.cheque_details)) appState.records.cheque_details = [];
-      const existingIdx = appState.records.cheque_details.findIndex(r => r.refKey === refKey);
+      const sig = getAccountSignature({ type: ledgerType, date, amount, name });
+      const existingIdx = appState.records.cheque_details.findIndex(r => r.refKey === refKey || (!r.refKey && getAccountSignature(r) === sig));
       const entry = {
         id: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].id : ('acc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
         refKey,
@@ -885,9 +905,9 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
         date,
         amount,
         remarks,
-        createdBy: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].createdBy : currentUser.username,
+        createdBy: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].createdBy : (currentUser?.username || 'System'),
         createdAt: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].createdAt : nowIso,
-        editedBy: existingIdx !== -1 ? currentUser.username : null,
+        editedBy: existingIdx !== -1 ? (currentUser?.username || 'System') : null,
         editedAt: existingIdx !== -1 ? nowIso : null,
         history: existingIdx !== -1 ? (appState.records.cheque_details[existingIdx].history || []) : []
       };
@@ -913,13 +933,12 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
         renderKPIs(tab);
         renderTable();
       }
-      updatePendingDeleteBadge();
       updateSheetOpenButtons();
     }
 
     function renderTabBar() {
       const bar = document.getElementById('tab-bar');
-      bar.innerHTML = appState.tabs.map(t => {
+      bar.innerHTML = appState.tabs.filter(t => t.id !== 'cheque_details').map(t => {
         const isActive = t.id === activeTabId;
         return `<button type="button" onclick="switchTab('${t.id}')" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${isActive ? 'bg-amber-500 text-slate-950 shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}">
           <i class="fa-solid ${t.icon || 'fa-folder'}"></i><span>${escapeHtml(t.name)}</span>
@@ -935,6 +954,74 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
       document.getElementById('month-filter').value = '';
       document.getElementById('type-filter').value = '';
       renderAll();
+    }
+
+    function saveVoucherToAccounts() {
+      const voucherNo = document.getElementById('v-no').value.trim() || 'VOUCHER';
+      const date = document.getElementById('v-date').value || new Date().toISOString().split('T')[0];
+      const payee = document.getElementById('v-payee').value.trim() || 'General Payee';
+      const amount = Number(document.getElementById('v-amount').value) || 0;
+      const activity = document.getElementById('v-activity').value.trim() || 'Activity';
+      const mode = document.getElementById('v-mode').value || 'UPI';
+      const desc = document.getElementById('v-desc').value.trim();
+      const ledgerType = document.getElementById('v-ledger-type').value || 'Debit';
+
+      if (amount > 0) {
+        if (!Array.isArray(appState.records.vouchers)) appState.records.vouchers = [];
+        if (!Array.isArray(appState.records.cheque_details)) appState.records.cheque_details = [];
+        const nowIso = new Date().toISOString();
+        const refKey = `voucher:${voucherNo}`;
+
+        // Save in Voucher tab records
+        const vIdx = appState.records.vouchers.findIndex(v => v.voucherNo === voucherNo);
+        const vEntry = {
+          id: vIdx !== -1 ? appState.records.vouchers[vIdx].id : ('vr_' + Date.now()),
+          voucherNo,
+          date,
+          payee,
+          activity,
+          mode,
+          ledgerType,
+          amount,
+          remarks: desc,
+          createdBy: currentUser?.username || 'System',
+          createdAt: vIdx !== -1 ? appState.records.vouchers[vIdx].createdAt : nowIso,
+          editedBy: vIdx !== -1 ? (currentUser?.username || 'System') : null,
+          editedAt: vIdx !== -1 ? nowIso : null,
+          history: vIdx !== -1 ? (appState.records.vouchers[vIdx].history || []) : []
+        };
+        if (vIdx !== -1) appState.records.vouchers[vIdx] = vEntry;
+        else appState.records.vouchers.unshift(vEntry);
+
+        // Reflect in Accounts ledger
+        const sig = getAccountSignature({ type: ledgerType, date, amount, name: payee });
+        const existingIdx = appState.records.cheque_details.findIndex(r => r.refKey === refKey || (!r.refKey && getAccountSignature(r) === sig));
+        const entry = {
+          id: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].id : ('vch_' + Date.now()),
+          refKey,
+          type: ledgerType,
+          sourceTab: 'Voucher',
+          name: payee,
+          date,
+          amount,
+          remarks: `${voucherNo} • ${activity} (${mode})${desc ? ' — ' + desc : ''}`,
+          createdBy: currentUser?.username || 'System',
+          createdAt: nowIso,
+          editedBy: null,
+          editedAt: null,
+          history: []
+        };
+        if (existingIdx !== -1) appState.records.cheque_details[existingIdx] = entry;
+        else appState.records.cheque_details.unshift(entry);
+        appendActivityLog('CREATE', 'Accounts', `Voucher ${voucherNo} posted as ${ledgerType} (${formatINR(amount)})`);
+        persistState();
+        renderAll();
+        showToast(`Voucher ${voucherNo} saved and reflected in Accounts as ${ledgerType}.`, 'success');
+      } else {
+        showToast('Please enter a valid amount before saving.', 'error');
+        return;
+      }
+      closeVoucherModal();
     }
 
     function populateMonthFilter(tab) {
@@ -1049,6 +1136,10 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
             const cls = val === 'Credit' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200';
             return `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold ${cls}">${escapeHtml(val || 'Debit')}</span></td>`;
           }
+          if (tab.id === 'vouchers' && f.key === 'ledgerType') {
+            const cls = val === 'Credit' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200';
+            return `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold ${cls}">${escapeHtml(val || 'Debit')}</span></td>`;
+          }
           return `<td class="px-4 py-3 text-slate-700 max-w-xs truncate" title="${escapeHtml(val ?? '')}">${escapeHtml(val ?? '—')}</td>`;
         }).join('');
 
@@ -1058,7 +1149,7 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
             <div class="inline-flex items-center gap-1">
               <button type="button" onclick="openVoucherFromRow('${r.id}')" title="Generate Voucher" class="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50"><i class="fa-solid fa-receipt"></i></button>
               <button type="button" onclick="openRecordModal('${r.id}')" title="Edit" class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50"><i class="fa-solid fa-pen-to-square"></i></button>
-              <button type="button" onclick="requestOrDeleteRecord('${r.id}')" title="Delete" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"><i class="fa-solid fa-trash-can"></i></button>
+              ${currentUser?.role === 'Committee' ? `<button type="button" onclick="requestOrDeleteRecord('${r.id}')" title="Delete" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"><i class="fa-solid fa-trash-can"></i></button>` : ''}
             </div>
           </td>
         </tr>`;
@@ -1068,6 +1159,11 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
     function openRecordModal(recordId = null) {
       const tab = appState.tabs.find(t => t.id === activeTabId);
       if (!tab) return;
+      if (tab.id === 'vouchers') {
+        if (recordId) openVoucherFromRow(recordId);
+        else openVoucherModal();
+        return;
+      }
       editingRecordId = recordId;
       const existing = recordId ? (appState.records[tab.id] || []).find(r => r.id === recordId) : null;
       document.getElementById('record-modal-title').textContent = existing ? `Edit ${tab.name} Record` : `Add ${tab.name} Record`;
@@ -1132,6 +1228,14 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
           showToast('Record updated successfully.', 'success');
         }
       } else {
+        if (tab.id === 'cheque_details') {
+          const newSig = getAccountSignature(payload);
+          const dup = (appState.records.cheque_details || []).find(r => getAccountSignature(r) === newSig);
+          if (dup) {
+            showToast('Duplicate entry blocked: an identical record already exists in Accounts.', 'error');
+            return;
+          }
+        }
         const newId = 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         appState.records[tab.id].unshift({ id: newId, ...payload, createdBy: currentUser.username, createdAt: nowIso, editedBy: null, editedAt: null, history: [] });
         syncRecordToAccounts(tab, newId, payload, nowIso);
@@ -1147,7 +1251,7 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
     function requestOrDeleteRecord(recordId) {
       const tab = appState.tabs.find(t => t.id === activeTabId);
       if (!tab) return;
-      if (currentUser?.role === 'Manager' || currentUser?.role === 'Committee') {
+      if (currentUser?.role === 'Committee') {
         appState.records[tab.id] = (appState.records[tab.id] || []).filter(r => r.id !== recordId);
         removeLinkedAccountsEntry(tab.id, recordId);
         appendActivityLog('DELETE', tab.name, `Deleted record ${recordId}`);
@@ -1155,27 +1259,14 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
         renderAll();
         showToast('Record deleted.', 'success');
       } else {
-        const rec = (appState.records[tab.id] || []).find(r => r.id === recordId);
-        appState.deleteRequests.unshift({
-          id: 'del_' + Date.now(),
-          tabId: tab.id,
-          tabName: tab.name,
-          recordId,
-          summary: rec ? (rec.vendorName || rec.residentName || rec.name || rec.title || recordId) : recordId,
-          requestedBy: currentUser?.username || 'Staff',
-          requestedAt: new Date().toISOString(),
-          status: 'Pending'
-        });
-        appendActivityLog('DELETE_REQUEST', tab.name, `Requested deletion of ${recordId}`);
-        persistState();
-        updatePendingDeleteBadge();
-        showToast('Delete request submitted for approval.', 'info');
+        showToast('Only Committee members can delete records.', 'error');
       }
     }
 
     function updatePendingDeleteBadge() {
-      const pending = (appState.deleteRequests || []).filter(r => r.status === 'Pending').length;
       const badge = document.getElementById('pending-delete-badge');
+      if (!badge) return;
+      const pending = (appState.deleteRequests || []).filter(r => r.status === 'Pending').length;
       badge.textContent = pending;
       badge.classList.toggle('hidden', pending === 0);
     }
@@ -1191,7 +1282,7 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
             <p class="font-semibold text-slate-900">${escapeHtml(r.summary)} <span class="text-xs font-normal text-slate-500">(${escapeHtml(r.tabName)})</span></p>
             <p class="text-xs text-slate-500">Requested by ${escapeHtml(r.requestedBy)} • Status: <strong>${escapeHtml(r.status)}</strong></p>
           </div>
-          ${r.status === 'Pending' ? `<div class="flex gap-2">
+          ${r.status === 'Pending' && currentUser?.role === 'Committee' ? `<div class="flex gap-2">
             <button type="button" onclick="approveDeleteRequest('${r.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Approve</button>
             <button type="button" onclick="rejectDeleteRequest('${r.id}')" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-semibold">Reject</button>
           </div>` : ''}
@@ -1248,13 +1339,14 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
       const r = (appState.records[tab.id] || []).find(x => x.id === recordId);
       if (!r) return;
       openVoucherModal({
+        no: r.voucherNo || undefined,
         date: r.date || r.dateOfPayment || new Date().toISOString().split('T')[0],
-        payee: r.vendorName || r.residentName || r.name || r.title || '',
+        payee: r.payee || r.vendorName || r.residentName || r.name || r.title || '',
         amount: r.totalAmount || r.amount || r.monthlyRent || r.amountPaid || '',
-        activity: r.activityType || tab.name,
-        mode: r.paymentMode || 'UPI',
+        activity: r.activity || r.activityType || tab.name,
+        mode: r.mode || r.paymentMode || 'UPI',
         desc: r.remarks || r.description || '',
-        ledgerType: r.type || tab.ledgerType || 'Debit'
+        ledgerType: r.ledgerType || r.type || tab.ledgerType || 'Debit'
       });
     }
 
@@ -1296,7 +1388,8 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
         if (!Array.isArray(appState.records.cheque_details)) appState.records.cheque_details = [];
         const nowIso = new Date().toISOString();
         const refKey = `voucher:${voucherNo}`;
-        const existingIdx = appState.records.cheque_details.findIndex(r => r.refKey === refKey);
+        const sig = getAccountSignature({ type: ledgerType, date, amount, name: payee });
+        const existingIdx = appState.records.cheque_details.findIndex(r => r.refKey === refKey || (!r.refKey && getAccountSignature(r) === sig));
         const entry = {
           id: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].id : ('vch_' + Date.now()),
           refKey,
@@ -1403,6 +1496,19 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
       const headers = tab.fields.map(f => `"${f.label.replace(/"/g, '""')}"`).join(',');
       const lines = rows.map(r => tab.fields.map(f => `"${String(r[f.key] ?? '').replace(/"/g, '""')}"`).join(','));
       downloadCSV([headers, ...lines].join('\n'), `${tab.id}.csv`);
+    }
+
+    function exportLogsCSV() {
+      const logs = appState.activityLogs || [];
+      const headers = '"Timestamp","Actor","Action","Tab","Summary"';
+      const lines = logs.map(l => [
+        `"${String(l.timestamp || '').replace(/"/g, '""')}"`,
+        `"${String(l.actor || '').replace(/"/g, '""')}"`,
+        `"${String(l.action || '').replace(/"/g, '""')}"`,
+        `"${String(l.tabName || '').replace(/"/g, '""')}"`,
+        `"${String(l.summary || '').replace(/"/g, '""')}"`
+      ].join(','));
+      downloadCSV([headers, ...lines].join('\n'), 'amoda_valmark_activity_logs.csv');
     }
 
     function handleExcelImport(event) {
@@ -1523,7 +1629,6 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
       const password = document.getElementById('login-password').value;
       const errorEl = document.getElementById('login-error');
 
-      // Map User IDs (case-insensitive) to their role and password
       const USER_ACCOUNTS = {
         manager: { role: 'Manager', password: 'manager123' },
         committee: { role: 'Committee', password: 'committee123' },
@@ -1552,6 +1657,7 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
       } else {
         showApp();
       }
+      pullFromGoogleSheet(false);
     });
 
     function handleLogout() {
@@ -1576,6 +1682,7 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
       document.getElementById('resident-view').classList.remove('hidden');
       document.getElementById('resident-back-label').textContent = fromApp ? 'Back to Portal' : 'Back to Login';
       renderResidentUpdates();
+      pullFromGoogleSheet(false);
     }
 
     function closeResidentView() {
@@ -1589,12 +1696,8 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
 
     async function refreshResidentView() {
       loadState();
-      const gasUrl = getSyncSettings().gasUrl;
-      if (gasUrl) {
-        await pullFromGoogleSheet(false);
-      }
+      await pullFromGoogleSheet(true);
       renderResidentUpdates();
-      showToast('Project updates refreshed.', 'success');
     }
 
     function renderResidentUpdates() {
@@ -1660,6 +1763,8 @@ const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZ
     // Boot
     (function init() {
       loadState();
+      updateSheetOpenButtons();
+      pullFromGoogleSheet(false);
       try {
         const savedUser = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
         if (savedUser && savedUser.username) {
