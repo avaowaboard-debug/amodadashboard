@@ -705,11 +705,15 @@
 
     function getSyncSettings() {
       try {
-        return JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY) || '{}');
-      } catch {
-        return {};
-      }
-    }
+    const saved = JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY) || '{}');
+    return {
+      gasUrl: saved.gasUrl || DEFAULT_GAS_URL,
+      sheetUrl: saved.sheetUrl || ''
+    };
+  } catch {
+    return { gasUrl: DEFAULT_GAS_URL, sheetUrl: '' };
+  }
+}
 
     function saveCloudSyncSettings() {
       const gasUrl = document.getElementById('gas-url-input').value.trim();
