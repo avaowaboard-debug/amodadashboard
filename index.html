@@ -702,7 +702,8 @@
         appState.activityLogs = appState.activityLogs.slice(0, 500);
       }
     }
-
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxgQTrfGJzqIIJE0RUsW2ZCceguJzjLwTIrqmP9hp4hi6200ujInc76uMQDo3DGIzuo/exec';
+const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dUp0XMAu_HZDZik3hg-H0_wmQG-rUXsaRK1ek58Hxjo/edit';
     function getSyncSettings() {
       try {
     const saved = JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY) || '{}');
@@ -711,7 +712,7 @@
       sheetUrl: saved.sheetUrl || ''
     };
   } catch {
-    return { gasUrl: DEFAULT_GAS_URL, sheetUrl: '' };
+    return { gasUrl: DEFAULT_GAS_URL, sheetUrl: DEFAULT_SHEET_URL };
   }
 }
 
