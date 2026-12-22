@@ -49,7 +49,7 @@
       <form id="login-form" class="p-8 space-y-5">
         <div>
           <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Username / User ID</label>
-          <input id="login-username" type="text" required placeholder="e.g. manager, committee, resident" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <input id="login-username" type="text" required placeholder="Enter User ID" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
         </div>
         <div>
           <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Password</label>
@@ -143,9 +143,10 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="switchTab('cheque_details')" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
-            <i class="fa-solid fa-scale-balanced"></i><span>Accounts</span>
-          </button>
+          <div class="hidden sm:flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5">
+            <i class="fa-solid fa-user-tie text-amber-400 text-xs"></i>
+            <input id="manager-name-input" type="text" oninput="updateManagerName(this.value)" placeholder="Manager Name" class="bg-transparent text-xs text-white placeholder-slate-400 focus:outline-none w-32" />
+          </div>
           <button type="button" onclick="openAnalyticsModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition flex items-center gap-1.5">
             <i class="fa-solid fa-chart-line"></i><span class="hidden sm:inline">Logs &amp; Analytics</span>
           </button>
@@ -163,7 +164,7 @@
 
       <!-- Tab Bar -->
       <div class="bg-slate-950/60 border-t border-slate-800">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1 overflow-x-auto py-2 no-scrollbar" id="tab-bar"></div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1 overflow-x-auto py-2" id="tab-bar"></div>
       </div>
     </header>
 
@@ -183,7 +184,7 @@
           <button type="button" onclick="exportCurrentTabCSV()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5">
             <i class="fa-solid fa-download"></i> Export CSV
           </button>
-          <button type="button" onclick="openRecordModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+          <button id="add-record-btn" type="button" onclick="openRecordModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
             <i class="fa-solid fa-plus"></i> Add Record
           </button>
         </div>
@@ -191,6 +192,35 @@
 
       <!-- KPI Cards -->
       <div id="kpi-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <!-- Dedicated Accounts Reconciliation Panel -->
+      <div id="accounts-reconciliation-section" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-arrows-rotate text-emerald-600"></i>
+              <span>Accounts Reconciliation (Incoming vs. Outgoing)</span>
+            </h3>
+            <p id="recon-status-text" class="text-xs text-slate-500 mt-0.5">Matches Collection Slips (Incoming) and Approved Payment Advices (Outgoing) against tab entries.</p>
+          </div>
+          <button type="button" onclick="runAccountsReconciliation()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5 self-start sm:self-auto">
+            <i class="fa-solid fa-check-double"></i> Reconcile Now
+          </button>
+        </div>
+        <div id="recon-summary-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- Pending Payment Details (Square Box Format for Building Activity) -->
+      <div id="pending-payments-section" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-rose-600"></i>
+            <span>Pending Payment Details</span>
+          </h3>
+          <span id="pending-payments-count" class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-bold">0 Pending</span>
+        </div>
+        <div id="pending-payments-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+      </div>
 
       <!-- Search & Filters -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
@@ -202,10 +232,16 @@
           <select id="month-filter" onchange="renderTable()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
             <option value="">All Months</option>
           </select>
+          <select id="approval-filter" onchange="renderTable()" class="hidden px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="">All Approvals</option>
+            <option value="Pending Approval">Pending Approval</option>
+            <option value="Approved">Approved</option>
+            <option value="Received">Received</option>
+          </select>
           <select id="type-filter" onchange="renderTable()" class="hidden px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
             <option value="">All Types</option>
-            <option value="Credit">Credit Only</option>
-            <option value="Debit">Debit Only</option>
+            <option value="Credit">Receipt (Credit)</option>
+            <option value="Debit">Voucher (Debit)</option>
           </select>
         </div>
       </div>
@@ -227,6 +263,112 @@
         </div>
       </div>
     </main>
+  </div>
+
+  <!-- Accounts Entry Choice Modal (Receipt vs Voucher) -->
+  <div id="accounts-choice-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">New Accounts Entry</h3>
+          <p class="text-xs text-slate-300">Choose whether this is a Receipt or a Voucher</p>
+        </div>
+        <button type="button" onclick="closeAccountsChoiceModal()" class="text-slate-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-6 grid grid-cols-1 gap-3">
+        <button type="button" onclick="startAccountsReceipt()" class="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-left transition flex items-center gap-4">
+          <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-arrow-down-left"></i>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-emerald-900">1) Collection Slip (Incoming / Credit)</p>
+            <p class="text-xs text-emerald-700">Payment received by Amoda Valmark • Shows payer, date &amp; mode</p>
+          </div>
+        </button>
+        <button type="button" onclick="startAccountsVoucher()" class="p-4 rounded-2xl border-2 border-amber-200 bg-amber-50 hover:bg-amber-100 text-left transition flex items-center gap-4">
+          <div class="w-11 h-11 rounded-xl bg-amber-600 text-white flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-receipt"></i>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-amber-900">2) Payment Advice (Outgoing / Debit)</p>
+            <p class="text-xs text-amber-700">Payment made by Amoda Valmark • Requires Committee approval</p>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Building Activity Entry Choice Modal (Classes, Car Rental, Clubhouse) -->
+  <div id="activity-choice-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">New Building Activity</h3>
+          <p class="text-xs text-slate-300">Select the activity category</p>
+        </div>
+        <button type="button" onclick="closeActivityChoiceModal()" class="text-slate-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-6 grid grid-cols-1 gap-3">
+        <button type="button" onclick="startActivityCategory('Classes')" class="p-4 rounded-2xl border-2 border-sky-200 bg-sky-50 hover:bg-sky-100 text-left transition flex items-center gap-4">
+          <div class="w-11 h-11 rounded-xl bg-sky-600 text-white flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-chalkboard-user"></i>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-sky-900">1) Classes</p>
+            <p class="text-xs text-sky-700">Society classes, workshops &amp; recurring fees</p>
+          </div>
+        </button>
+        <button type="button" onclick="startActivityCategory('Car Parking Rental')" class="p-4 rounded-2xl border-2 border-amber-200 bg-amber-50 hover:bg-amber-100 text-left transition flex items-center gap-4">
+          <div class="w-11 h-11 rounded-xl bg-amber-600 text-white flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-square-parking"></i>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-amber-900">2) Car Rental</p>
+            <p class="text-xs text-amber-700">Monthly car parking slot rentals &amp; deposits</p>
+          </div>
+        </button>
+        <button type="button" onclick="startActivityCategory('Clubhouse')" class="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-left transition flex items-center gap-4">
+          <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-building"></i>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-emerald-900">3) Clubhouse</p>
+            <p class="text-xs text-emerald-700">Clubhouse bookings &amp; event charges</p>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Committee Voucher Approval Modal -->
+  <div id="approve-voucher-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-base font-bold">Approve Voucher</h3>
+        <button type="button" onclick="closeApproveVoucherModal()" class="text-slate-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p id="approve-voucher-summary" class="text-xs text-slate-600"></p>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Approved By *</label>
+          <select id="approve-by-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="President">President</option>
+            <option value="Secretary">Secretary</option>
+            <option value="Treasurer">Treasurer</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeApproveVoucherModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="button" onclick="confirmApproveVoucher()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Approve Voucher</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Add / Edit Record Modal -->
@@ -252,13 +394,13 @@
     </div>
   </div>
 
-  <!-- Voucher Modal -->
+  <!-- Voucher Modal (No checkbox — automatically reflects in Accounts) -->
   <div id="voucher-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
       <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
         <div>
-          <h3 class="text-base font-bold">Payment / Activity Voucher</h3>
-          <p class="text-xs text-slate-300">Generate a printable voucher and optionally post it to Accounts</p>
+          <h3 class="text-base font-bold">Payment Voucher</h3>
+          <p class="text-xs text-slate-300">Automatically posts to Accounts upon saving</p>
         </div>
         <button type="button" onclick="closeVoucherModal()" class="text-slate-300 hover:text-white">
           <i class="fa-solid fa-xmark text-lg"></i>
@@ -299,18 +441,12 @@
             <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Description / Remarks</label>
             <textarea id="v-desc" rows="2" oninput="updateVoucherPreview()" placeholder="Details of payment or activity..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
           </div>
-          <div>
+          <div class="sm:col-span-2">
             <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Accounts Ledger Entry</label>
             <select id="v-ledger-type" onchange="updateVoucherPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
-              <option value="Debit">Debit (Expense / Payout)</option>
-              <option value="Credit">Credit (Income / Receipt)</option>
+              <option value="Debit">Debit (Payment Advice — Outgoing)</option>
+              <option value="Credit">Credit (Collection Slip — Incoming)</option>
             </select>
-          </div>
-          <div class="flex items-end">
-            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer pb-2">
-              <input id="v-post-accounts" type="checkbox" checked class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
-              <span>Reflect in Accounts ledger</span>
-            </label>
           </div>
         </div>
 
@@ -319,7 +455,7 @@
           <div class="flex items-start justify-between border-b border-slate-300 pb-3">
             <div>
               <h4 class="text-lg font-extrabold text-slate-900">AMODA VALMARK</h4>
-              <p class="text-xs text-slate-500">Apartment Owners Association • Official Payment Voucher</p>
+              <p class="text-xs text-slate-500">Apartment Owners Association • Official Payment Voucher / Receipt</p>
             </div>
             <div class="text-right text-xs">
               <p class="font-bold text-slate-900" id="vp-no">VCH-0001</p>
@@ -337,39 +473,52 @@
             <span class="text-xs font-semibold text-slate-600">Total Amount</span>
             <span id="vp-amount" class="text-xl font-extrabold text-slate-900">₹0.00</span>
           </div>
-          <div class="grid grid-cols-3 gap-4 pt-8 text-center text-[11px] text-slate-500">
-            <div class="border-t border-slate-400 pt-1">Prepared By</div>
-            <div class="border-t border-slate-400 pt-1">Authorized Signatory</div>
-            <div class="border-t border-slate-400 pt-1">Receiver's Signature</div>
+          <div class="grid grid-cols-3 gap-4 pt-8 text-center text-[11px] text-slate-500 items-end">
+            <div class="border-t border-slate-400 pt-1">
+              <div id="vp-manager-name" class="text-xs font-bold text-slate-900 mb-0.5">—</div>
+              <div>Prepared By (Manager)</div>
+            </div>
+            <div class="relative flex flex-col items-center justify-center min-h-[104px]">
+              <div id="vp-stamp-wrap" class="hidden flex-col items-center">
+                <svg width="104" height="104" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-label="Amoda Valmark Official Stamp" class="block">
+                  <defs>
+                    <path id="avStampArcTop" d="M 18,80 A 62,62 0 1,1 142,80" />
+                    <path id="avStampArcBottom" d="M 142,80 A 62,62 0 1,1 18,80" />
+                  </defs>
+                  <circle cx="80" cy="80" r="74" fill="#eff6ff" fill-opacity="0.35" stroke="#1d4ed8" stroke-width="3.5" />
+                  <circle cx="80" cy="80" r="52" fill="none" stroke="#1d4ed8" stroke-width="2.5" />
+                  <text fill="#1d4ed8" font-size="10.2" font-weight="800" letter-spacing="0.8">
+                    <textPath href="#avStampArcTop" startOffset="50%" text-anchor="middle">AMODA VALMARK APARTMENT OWNERS</textPath>
+                  </text>
+                  <text fill="#1d4ed8" font-size="10.2" font-weight="800" letter-spacing="0.8">
+                    <textPath href="#avStampArcBottom" startOffset="50%" text-anchor="middle">★ WELFARE ASSOCIATION ★</textPath>
+                  </text>
+                  <text x="80" y="84" text-anchor="middle" fill="#1d4ed8" font-size="15" font-weight="800">Bangalore</text>
+                </svg>
+                <span id="vp-approved-by-label" class="text-[10px] font-bold text-blue-800 mt-1"></span>
+              </div>
+              <div id="vp-stamp-pending" class="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                Pending Committee Approval (Stamp Locked)
+              </div>
+            </div>
+            <div class="border-t border-slate-400 pt-1">
+              <div class="text-xs font-bold text-slate-900 mb-0.5">&nbsp;</div>
+              <div>Receiver's Signature</div>
+            </div>
           </div>
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onclick="saveVoucherToAccounts()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
-            <i class="fa-solid fa-floppy-disk"></i> Save
+          <button id="v-submit-btn" type="button" onclick="submitVoucherForApproval()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-paper-plane"></i> Submit for Approval
           </button>
-          <button type="button" onclick="printVoucher()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+          <button id="v-print-btn" type="button" onclick="printVoucher()" class="hidden px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
             <i class="fa-solid fa-print"></i> Print
           </button>
         </div>
       </div>
     </div>
   </div>
-
-  <!-- Delete Requests Modal -->
-  <div id="delete-requests-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
-      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
-        <div>
-          <h3 class="text-base font-bold">Delete Requests</h3>
-          <p class="text-xs text-slate-300">Review, approve, or reject record deletion requests</p>
-        </div>
-        <button type="button" onclick="closeDeleteRequestsModal()" class="text-slate-300 hover:text-white">
-          <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
-      </div>
-      <div id="delete-requests-list" class="p-6 overflow-y-auto space-y-3 text-sm"></div>
-    </div>
   </div>
 
   <!-- Logs & Analytics Modal -->
@@ -413,7 +562,7 @@
       <form id="new-tab-form" class="p-6 space-y-4">
         <div>
           <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Tab Name *</label>
-          <input id="new-tab-name" type="text" required placeholder="e.g. Clubhouse Bookings" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <input id="new-tab-name" type="text" required placeholder="e.g. Security Logs" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
         </div>
         <div>
           <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Description</label>
@@ -422,8 +571,8 @@
         <div>
           <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Accounts Reflection</label>
           <select id="new-tab-ledger" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
-            <option value="Credit">Credit (Income)</option>
-            <option value="Debit">Debit (Expense)</option>
+            <option value="Credit">Credit (Receipt)</option>
+            <option value="Debit">Debit (Voucher)</option>
             <option value="">None (Do not post to Accounts)</option>
           </select>
         </div>
@@ -436,7 +585,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'amoda_valmark_portal_state_v2';
+    const STORAGE_KEY = 'amoda_valmark_portal_state_v3';
     const USER_KEY = 'amoda_valmark_portal_user_v2';
     const SYNC_SETTINGS_KEY = 'amoda_valmark_sync_settings_v2';
 
@@ -462,16 +611,19 @@
         id: 'building_activity',
         name: 'Building Activity',
         icon: 'fa-children',
-        desc: 'Classes, workshops, and activities conducted within the society',
+        desc: 'Unified window for Classes, Car Parking Rental, and Clubhouse payments (recurring marked Not Paid from the 10th of each month)',
         isCustom: false,
         ledgerType: 'Credit',
         fields: [
-          { key: 'name', label: 'Name', type: 'text', required: true },
-          { key: 'activityType', label: 'Type of Activity', type: 'text', required: true },
-          { key: 'numKids', label: 'Number of Kids', type: 'number', required: true },
-          { key: 'amountPerKid', label: 'Amount per Kid (₹)', type: 'currency', required: true },
+          { key: 'category', label: 'Category', type: 'select', options: ['Classes', 'Car Parking Rental', 'Clubhouse'], required: true },
+          { key: 'name', label: 'Name / Resident / Vendor', type: 'text', required: true },
+          { key: 'activityType', label: 'Activity / Slot / Purpose', type: 'text', required: true },
+          { key: 'numKids', label: 'Qty / Kids / Months', type: 'number', required: true },
+          { key: 'amountPerKid', label: 'Rate / Fee (₹)', type: 'currency', required: true },
           { key: 'totalAmount', label: 'Total Amount (₹)', type: 'computed', required: false },
-          { key: 'dateOfPayment', label: 'Date of Payment', type: 'date', required: true },
+          { key: 'dateOfPayment', label: 'Date / Due Date', type: 'date', required: true },
+          { key: 'paymentStatus', label: 'Payment Status', type: 'select', options: ['Not Paid', 'Paid'], required: true },
+          { key: 'treasurerVerified', label: 'Verified by Treasurer', type: 'checkbox', required: false },
           { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
         ]
       },
@@ -505,69 +657,39 @@
         ]
       },
       {
-        id: 'vendor_class_payments',
-        name: 'Vendor Payments (Classes)',
-        icon: 'fa-file-invoice-dollar',
-        desc: 'Vendor payment details & proof submitted via Google Form for society classes',
-        isCustom: false,
-        ledgerType: 'Debit',
-        fields: [
-          { key: 'vendorName', label: 'Vendor / Instructor Name', type: 'text', required: true },
-          { key: 'activityType', label: 'Activity / Class Type', type: 'text', required: true },
-          { key: 'date', label: 'Payment Date', type: 'date', required: true },
-          { key: 'amount', label: 'Amount (₹)', type: 'currency', required: true },
-          { key: 'paymentMode', label: 'Payment Mode', type: 'select', options: ['UPI', 'Bank Transfer', 'Cheque', 'Cash'], required: true },
-          { key: 'proofUrl', label: 'Proof Link (Drive/URL)', type: 'url', required: false },
-          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
-        ]
-      },
-      {
-        id: 'car_parking_rental',
-        name: 'Car Parking Rental',
-        icon: 'fa-square-parking',
-        desc: 'Monthly car parking slot rentals, deposits, and resident allotments',
-        isCustom: false,
-        ledgerType: 'Credit',
-        fields: [
-          { key: 'residentName', label: 'Resident Name & Flat', type: 'text', required: true },
-          { key: 'slotNo', label: 'Parking Slot No.', type: 'text', required: true },
-          { key: 'date', label: 'Start / Payment Date', type: 'date', required: true },
-          { key: 'monthlyRent', label: 'Monthly Rent (₹)', type: 'currency', required: true },
-          { key: 'depositAmount', label: 'Deposit (₹)', type: 'currency', required: false },
-          { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Vacant', 'Ended'], required: true },
-          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
-        ]
-      },
-      {
-        id: 'vouchers',
-        name: 'Voucher',
-        icon: 'fa-receipt',
-        desc: 'Create, view, and print payment or activity vouchers (auto-reflected in Accounts)',
-        isCustom: false,
-        fields: [
-          { key: 'voucherNo', label: 'Voucher No.', type: 'text', required: true },
-          { key: 'date', label: 'Date', type: 'date', required: true },
-          { key: 'payee', label: 'Payee / Party Name', type: 'text', required: true },
-          { key: 'activity', label: 'Activity / Purpose', type: 'text', required: false },
-          { key: 'mode', label: 'Payment Mode', type: 'text', required: false },
-          { key: 'ledgerType', label: 'Type', type: 'select', options: ['Debit', 'Credit'], required: true },
-          { key: 'amount', label: 'Amount (₹)', type: 'currency', required: true },
-          { key: 'remarks', label: 'Description / Remarks', type: 'textarea', required: false }
-        ]
-      },
-      {
         id: 'cheque_details',
         name: 'Accounts',
         icon: 'fa-scale-balanced',
-        desc: 'Unified Credit (income) and Debit (cheques / payouts) ledger across Amoda Valmark',
+        desc: 'Dedicated ledger of all entries, records, incoming (Credit) & outgoing (Debit) totals, and reconciliation',
         isCustom: false,
         fields: [
           { key: 'type', label: 'Type', type: 'select', options: ['Credit', 'Debit'], required: true },
-          { key: 'sourceTab', label: 'Source', type: 'text', required: false },
+          { key: 'sourceTab', label: 'Doc / Source', type: 'text', required: false },
           { key: 'name', label: 'Party / Vendor / Source', type: 'text', required: true },
           { key: 'date', label: 'Date', type: 'date', required: true },
           { key: 'amount', label: 'Amount (₹)', type: 'currency', required: true },
-          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
+          { key: 'approvalStatus', label: 'Status', type: 'text', required: false },
+          { key: 'approvedBy', label: 'Approved By', type: 'text', required: false },
+          { key: 'reconciled', label: 'Reconciled', type: 'text', required: false },
+          { key: 'remarks', label: 'Details / Remarks', type: 'textarea', required: false }
+        ]
+      },
+      {
+        id: 'voucher_receipt',
+        name: 'Voucher & Receipt',
+        icon: 'fa-receipt',
+        desc: 'Dedicated tab for creating, approving, and printing Collection Slips (Receipts) and Payment Advices (Vouchers)',
+        isCustom: false,
+        fields: [
+          { key: 'voucherNo', label: 'Slip / Advice No.', type: 'text', required: true },
+          { key: 'type', label: 'Document Type', type: 'select', options: ['Credit', 'Debit'], required: true },
+          { key: 'name', label: 'Party / Payee Name', type: 'text', required: true },
+          { key: 'date', label: 'Date', type: 'date', required: true },
+          { key: 'amount', label: 'Amount (₹)', type: 'currency', required: true },
+          { key: 'mode', label: 'Mode', type: 'text', required: false },
+          { key: 'approvalStatus', label: 'Status', type: 'text', required: false },
+          { key: 'approvedBy', label: 'Approved By', type: 'text', required: false },
+          { key: 'remarks', label: 'Purpose / Remarks', type: 'textarea', required: false }
         ]
       }
     ];
@@ -576,6 +698,9 @@
     let currentUser = null;
     let activeTabId = 'advertisement';
     let editingRecordId = null;
+    let approvingVoucherId = null;
+    let activeVoucherRecordId = null;
+    let pendingOnlyFilter = false;
     let residentOpenedFromApp = false;
     let autoSyncTimer = null;
 
@@ -625,23 +750,6 @@
       }
     }
 
-    function updateSheetOpenButtons() {
-      const { sheetUrl } = getSyncSettings();
-      const headerBtn = document.getElementById('header-open-sheet-btn');
-      if (headerBtn) {
-        headerBtn.classList.toggle('hidden', !sheetUrl);
-      }
-    }
-
-    function openConfiguredSheet() {
-      const { sheetUrl } = getSyncSettings();
-      if (!sheetUrl) {
-        showToast('No Google Sheet link configured.', 'error');
-        return;
-      }
-      window.open(sheetUrl, '_blank', 'noopener,noreferrer');
-    }
-
     function updateSyncBadge(status) {
       const badge = document.getElementById('sync-badge');
       if (!badge) return;
@@ -668,10 +776,39 @@
       }, 1200);
     }
 
+    function normalizeTabs() {
+      DEFAULT_TABS.forEach(dt => {
+        const existing = appState.tabs.find(t => t.id === dt.id);
+        if (!existing) {
+          appState.tabs.push({ ...dt });
+        } else if (dt.id === 'building_activity' || dt.id === 'cheque_details' || dt.id === 'voucher_receipt') {
+          existing.fields = dt.fields;
+          existing.desc = dt.desc;
+          existing.name = dt.name;
+          existing.icon = dt.icon;
+        }
+        if (!Array.isArray(appState.records[dt.id])) {
+          appState.records[dt.id] = [];
+        }
+      });
+
+      appState.tabs = appState.tabs.filter(t =>
+        t.id !== 'vouchers' &&
+        t.id !== 'vendor_class_payments' &&
+        t.id !== 'car_parking_rental'
+      );
+
+      const accountsTab = appState.tabs.find(t => t.id === 'cheque_details');
+      const vrTab = appState.tabs.find(t => t.id === 'voucher_receipt');
+      appState.tabs = appState.tabs.filter(t => t.id !== 'cheque_details' && t.id !== 'voucher_receipt');
+      if (accountsTab) appState.tabs.push(accountsTab);
+      if (vrTab) appState.tabs.push(vrTab);
+    }
+
     function loadState() {
       appState = null;
       try {
-        const localRaw = localStorage.getItem(STORAGE_KEY);
+        const localRaw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('amoda_valmark_portal_state_v2');
         if (localRaw) {
           const parsed = JSON.parse(localRaw);
           if (parsed && Array.isArray(parsed.tabs) && parsed.records) {
@@ -692,36 +829,52 @@
           tabs: DEFAULT_TABS.map(t => ({ ...t })),
           records: {},
           deleteRequests: [],
-          activityLogs: []
+          activityLogs: [],
+          managerName: ''
         };
       }
-
-      DEFAULT_TABS.forEach(dt => {
-        if (!appState.tabs.some(t => t.id === dt.id)) {
-          appState.tabs.push({ ...dt });
-        }
-        if (!Array.isArray(appState.records[dt.id])) {
-          appState.records[dt.id] = [];
-        }
-      });
-
-      const accountsTab = appState.tabs.find(t => t.id === 'cheque_details');
-      if (accountsTab) {
-        accountsTab.name = 'Accounts';
-        accountsTab.icon = 'fa-scale-balanced';
-        appState.tabs = appState.tabs.filter(t => t.id !== 'cheque_details');
-        appState.tabs.push(accountsTab);
+      if (typeof appState.managerName !== 'string') {
+        appState.managerName = '';
       }
+
+      normalizeTabs();
       deduplicateAccounts();
+      autoReconcileAllTabsToAccounts();
     }
 
     function persistState(skipAutoPush = false) {
       try {
         deduplicateAccounts();
+        autoReconcileAllTabsToAccounts();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
         if (!skipAutoPush) scheduleAutoPush();
       } catch (err) {
         console.error('Persist error:', err);
+      }
+    }
+
+    function updateManagerName(val) {
+      if (!appState) return;
+      if (currentUser?.role !== 'Committee') {
+        syncManagerNameInput();
+        return;
+      }
+      appState.managerName = String(val || '').trim();
+      persistState();
+      updateVoucherPreview();
+    }
+
+    function syncManagerNameInput() {
+      const inp = document.getElementById('manager-name-input');
+      if (inp && appState) {
+        inp.value = appState.managerName || '';
+        const isCommittee = currentUser?.role === 'Committee';
+        inp.readOnly = !isCommittee;
+        inp.title = isCommittee
+          ? 'Committee can edit the default Manager Name'
+          : 'Manager Name (only Committee can edit)';
+        inp.classList.toggle('cursor-not-allowed', !isCommittee);
+        inp.classList.toggle('opacity-80', !isCommittee);
       }
     }
 
@@ -744,9 +897,6 @@
       const { gasUrl } = getSyncSettings();
       if (!gasUrl) {
         updateSyncBadge('local');
-        if (showFeedback) {
-          showToast('Set your Apps Script /exec URL in DEFAULT_GAS_URL to enable background sync.', 'error');
-        }
         return;
       }
       updateSyncBadge('syncing');
@@ -758,13 +908,12 @@
             tabs: json.data.tabs,
             records: json.data.records || {},
             deleteRequests: Array.isArray(json.data.deleteRequests) ? json.data.deleteRequests : [],
-            activityLogs: Array.isArray(json.data.activityLogs) ? json.data.activityLogs : []
+            activityLogs: Array.isArray(json.data.activityLogs) ? json.data.activityLogs : [],
+            managerName: typeof json.data.managerName === 'string' ? json.data.managerName : (appState?.managerName || '')
           };
-          DEFAULT_TABS.forEach(dt => {
-            if (!appState.tabs.some(t => t.id === dt.id)) appState.tabs.push({ ...dt });
-            if (!Array.isArray(appState.records[dt.id])) appState.records[dt.id] = [];
-          });
+          normalizeTabs();
           deduplicateAccounts();
+          autoReconcileAllTabsToAccounts();
           persistState(true);
           updateSyncBadge('synced');
           if (!document.getElementById('app-shell').classList.contains('hidden')) {
@@ -773,20 +922,14 @@
           if (!document.getElementById('resident-view').classList.contains('hidden')) {
             renderResidentUpdates();
           }
-          if (showFeedback) {
-            showToast('Retrieved latest records from Google Sheet.', 'success');
-          }
+          if (showFeedback) showToast('Retrieved latest records from Google Sheet.', 'success');
         } else {
           updateSyncBadge('synced');
-          if (showFeedback) {
-            showToast('Connected to sheet, no saved portal snapshot yet.', 'info');
-          }
+          if (showFeedback) showToast('Connected to sheet, no saved portal snapshot yet.', 'info');
         }
       } catch (err) {
         updateSyncBadge('error');
-        if (showFeedback) {
-          showToast('Retrieve failed: ' + err.message, 'error');
-        }
+        if (showFeedback) showToast('Retrieve failed: ' + err.message, 'error');
       }
     }
 
@@ -794,9 +937,6 @@
       const { gasUrl } = getSyncSettings();
       if (!gasUrl) {
         updateSyncBadge('local');
-        if (showFeedback) {
-          showToast('Set your Apps Script /exec URL in DEFAULT_GAS_URL to save directly to Google Sheets.', 'error');
-        }
         return;
       }
       updateSyncBadge('syncing');
@@ -816,14 +956,10 @@
         appendActivityLog('SYNC', 'Google Sheet', 'Saved portal snapshot to Google Sheet');
         persistState(true);
         updateSyncBadge('synced');
-        if (showFeedback) {
-          showToast('Saved to Google Sheet in the background.', 'success');
-        }
+        if (showFeedback) showToast('Saved to Google Sheet in the background.', 'success');
       } catch (err) {
         updateSyncBadge('error');
-        if (showFeedback) {
-          showToast('Save to Sheet failed: ' + err.message, 'error');
-        }
+        if (showFeedback) showToast('Save to Sheet failed: ' + err.message, 'error');
       }
     }
 
@@ -880,8 +1016,6 @@
         amount = Number(payload.totalAmount) || ((Number(payload.numKids) || 0) * (Number(payload.amountPerKid) || 0));
       } else if (tab.id === 'move_in_out') {
         amount = (Number(payload.amountPaid) || 0) + (Number(payload.depositAmount) || 0);
-      } else if (tab.id === 'car_parking_rental') {
-        amount = Number(payload.monthlyRent) || 0;
       } else {
         const currField = tab.fields.find(f => f.type === 'currency');
         amount = currField ? (Number(payload[currField.key]) || 0) : 0;
@@ -904,6 +1038,8 @@
         name,
         date,
         amount,
+        approvalStatus: ledgerType === 'Debit' ? 'Approved' : 'Received',
+        approvedBy: ledgerType === 'Debit' ? 'System' : '-',
         remarks,
         createdBy: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].createdBy : (currentUser?.username || 'System'),
         createdAt: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].createdAt : nowIso,
@@ -921,24 +1057,130 @@
       appState.records.cheque_details = (appState.records.cheque_details || []).filter(r => r.refKey !== refKey);
     }
 
+    function autoReconcileAllTabsToAccounts() {
+      if (!appState || !appState.tabs || !appState.records) return;
+      const nowIso = new Date().toISOString();
+
+      (appState.tabs || []).forEach(tab => {
+        if (!tab || tab.id === 'cheque_details' || tab.id === 'voucher_receipt') return;
+        const defaultTabObj = DEFAULT_TABS.find(dt => dt.id === tab.id);
+        const ledgerType = tab.ledgerType || defaultTabObj?.ledgerType;
+        if (!ledgerType) return;
+
+        const rows = Array.isArray(appState.records[tab.id]) ? appState.records[tab.id] : [];
+        rows.forEach(row => {
+          if (!row || !row.id) return;
+          syncRecordToAccounts(tab, row.id, row, row.editedAt || row.createdAt || nowIso);
+        });
+      });
+
+      const accRows = Array.isArray(appState.records.cheque_details) ? appState.records.cheque_details : [];
+      accRows.forEach(entry => {
+        const isValid = entry.type === 'Credit' || entry.approvalStatus === 'Approved';
+        entry.reconciled = isValid ? 'Yes' : 'Pending';
+      });
+    }
+
     function renderAll() {
       renderTabBar();
       const tab = appState.tabs.find(t => t.id === activeTabId) || appState.tabs[0];
       if (tab) {
         activeTabId = tab.id;
+        syncManagerNameInput();
         document.getElementById('active-tab-title').innerHTML = `<i class="fa-solid ${tab.icon || 'fa-folder'} text-amber-600"></i><span>${escapeHtml(tab.name)}</span>`;
         document.getElementById('active-tab-desc').textContent = tab.desc || '';
-        document.getElementById('type-filter').classList.toggle('hidden', tab.id !== 'cheque_details');
+        const addBtn = document.getElementById('add-record-btn');
+        if (addBtn) addBtn.classList.toggle('hidden', tab.id === 'cheque_details');
+        document.getElementById('type-filter').classList.toggle('hidden', tab.id !== 'cheque_details' && tab.id !== 'voucher_receipt');
+        document.getElementById('approval-filter').classList.toggle('hidden', tab.id !== 'cheque_details');
         populateMonthFilter(tab);
         renderKPIs(tab);
+        renderAccountsReconciliationSection(tab);
+        renderPendingPaymentsSection(tab);
         renderTable();
       }
-      updateSheetOpenButtons();
+    }
+
+    function computeTabExpectedTotals() {
+      let expectedIncoming = 0;
+      let expectedOutgoing = 0;
+      (appState.tabs || []).forEach(t => {
+        if (t.id === 'cheque_details') return;
+        const defaultTabObj = DEFAULT_TABS.find(dt => dt.id === t.id);
+        const ledgerType = t.ledgerType || defaultTabObj?.ledgerType;
+        if (!ledgerType) return;
+        const rows = appState.records[t.id] || [];
+        let tabTotal = 0;
+        rows.forEach(r => {
+          if (t.id === 'building_activity') {
+            tabTotal += Number(r.totalAmount) || ((Number(r.numKids) || 0) * (Number(r.amountPerKid) || 0));
+          } else if (t.id === 'move_in_out') {
+            tabTotal += (Number(r.amountPaid) || 0) + (Number(r.depositAmount) || 0);
+          } else {
+            const cf = t.fields.find(f => f.type === 'currency');
+            if (cf) tabTotal += Number(r[cf.key]) || 0;
+          }
+        });
+        if (ledgerType === 'Credit') expectedIncoming += tabTotal;
+        else expectedOutgoing += tabTotal;
+      });
+      return { expectedIncoming, expectedOutgoing };
+    }
+
+    function renderAccountsReconciliationSection(tab) {
+      const section = document.getElementById('accounts-reconciliation-section');
+      const grid = document.getElementById('recon-summary-grid');
+      const statusText = document.getElementById('recon-status-text');
+      if (!section || !grid) return;
+
+      if (!tab || tab.id !== 'cheque_details') {
+        section.classList.add('hidden');
+        return;
+      }
+
+      section.classList.remove('hidden');
+      const rows = appState.records.cheque_details || [];
+      const incoming = rows.filter(r => r.type === 'Credit').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const outgoingApproved = rows.filter(r => r.type === 'Debit' && r.approvalStatus !== 'Pending Approval').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const outgoingPending = rows.filter(r => r.type === 'Debit' && r.approvalStatus === 'Pending Approval').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const netReconciled = incoming - outgoingApproved;
+      const { expectedIncoming, expectedOutgoing } = computeTabExpectedTotals();
+      const variance = (incoming - expectedIncoming) - ((outgoingApproved + outgoingPending) - expectedOutgoing);
+      const reconciledCount = rows.filter(r => r.reconciled === 'Yes').length;
+
+      if (statusText) {
+        statusText.textContent = `Reconciled ${reconciledCount} of ${rows.length} entries • Tab Expected Incoming: ${formatINR(expectedIncoming)} • Tab Expected Outgoing: ${formatINR(expectedOutgoing)}`;
+      }
+
+      grid.innerHTML = `
+        ${kpiCard('Incoming (Collection Slips)', formatINR(incoming), 'fa-arrow-down-left', 'text-emerald-700', 'bg-emerald-50')}
+        ${kpiCard('Outgoing (Approved Advice)', formatINR(outgoingApproved), 'fa-arrow-up-right', 'text-rose-700', 'bg-rose-50')}
+        ${kpiCard('Pending Advice Hold', formatINR(outgoingPending), 'fa-hourglass-half', 'text-amber-700', 'bg-amber-50')}
+        ${kpiCard(variance === 0 ? 'Net Reconciled (Balanced)' : 'Variance', formatINR(variance === 0 ? netReconciled : variance), variance === 0 ? 'fa-circle-check' : 'fa-triangle-exclamation', variance === 0 ? 'text-emerald-700' : 'text-rose-700', variance === 0 ? 'bg-emerald-50' : 'bg-rose-50')}
+      `;
+    }
+
+    function runAccountsReconciliation() {
+      const rows = appState.records.cheque_details || [];
+      let count = 0;
+      rows.forEach(r => {
+        const isValid = r.type === 'Credit' || r.approvalStatus === 'Approved';
+        if (isValid) {
+          r.reconciled = 'Yes';
+          count++;
+        } else {
+          r.reconciled = 'Pending';
+        }
+      });
+      appendActivityLog('RECONCILE', 'Accounts', `Reconciled ${count} incoming/approved entries`);
+      persistState();
+      renderAll();
+      showToast(`Reconciled ${count} Accounts entries.`, 'success');
     }
 
     function renderTabBar() {
       const bar = document.getElementById('tab-bar');
-      bar.innerHTML = appState.tabs.filter(t => t.id !== 'cheque_details').map(t => {
+      bar.innerHTML = appState.tabs.map(t => {
         const isActive = t.id === activeTabId;
         return `<button type="button" onclick="switchTab('${t.id}')" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${isActive ? 'bg-amber-500 text-slate-950 shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}">
           <i class="fa-solid ${t.icon || 'fa-folder'}"></i><span>${escapeHtml(t.name)}</span>
@@ -950,78 +1192,62 @@
 
     function switchTab(id) {
       activeTabId = id;
+      pendingOnlyFilter = false;
       document.getElementById('search-input').value = '';
       document.getElementById('month-filter').value = '';
       document.getElementById('type-filter').value = '';
+      document.getElementById('approval-filter').value = '';
       renderAll();
     }
 
-    function saveVoucherToAccounts() {
-      const voucherNo = document.getElementById('v-no').value.trim() || 'VOUCHER';
-      const date = document.getElementById('v-date').value || new Date().toISOString().split('T')[0];
-      const payee = document.getElementById('v-payee').value.trim() || 'General Payee';
-      const amount = Number(document.getElementById('v-amount').value) || 0;
-      const activity = document.getElementById('v-activity').value.trim() || 'Activity';
-      const mode = document.getElementById('v-mode').value || 'UPI';
-      const desc = document.getElementById('v-desc').value.trim();
-      const ledgerType = document.getElementById('v-ledger-type').value || 'Debit';
+    function renderPendingPaymentsSection(tab) {
+      const section = document.getElementById('pending-payments-section');
+      const grid = document.getElementById('pending-payments-grid');
+      const countBadge = document.getElementById('pending-payments-count');
+      if (!section || !grid || !countBadge) return;
 
-      if (amount > 0) {
-        if (!Array.isArray(appState.records.vouchers)) appState.records.vouchers = [];
-        if (!Array.isArray(appState.records.cheque_details)) appState.records.cheque_details = [];
-        const nowIso = new Date().toISOString();
-        const refKey = `voucher:${voucherNo}`;
-
-        // Save in Voucher tab records
-        const vIdx = appState.records.vouchers.findIndex(v => v.voucherNo === voucherNo);
-        const vEntry = {
-          id: vIdx !== -1 ? appState.records.vouchers[vIdx].id : ('vr_' + Date.now()),
-          voucherNo,
-          date,
-          payee,
-          activity,
-          mode,
-          ledgerType,
-          amount,
-          remarks: desc,
-          createdBy: currentUser?.username || 'System',
-          createdAt: vIdx !== -1 ? appState.records.vouchers[vIdx].createdAt : nowIso,
-          editedBy: vIdx !== -1 ? (currentUser?.username || 'System') : null,
-          editedAt: vIdx !== -1 ? nowIso : null,
-          history: vIdx !== -1 ? (appState.records.vouchers[vIdx].history || []) : []
-        };
-        if (vIdx !== -1) appState.records.vouchers[vIdx] = vEntry;
-        else appState.records.vouchers.unshift(vEntry);
-
-        // Reflect in Accounts ledger
-        const sig = getAccountSignature({ type: ledgerType, date, amount, name: payee });
-        const existingIdx = appState.records.cheque_details.findIndex(r => r.refKey === refKey || (!r.refKey && getAccountSignature(r) === sig));
-        const entry = {
-          id: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].id : ('vch_' + Date.now()),
-          refKey,
-          type: ledgerType,
-          sourceTab: 'Voucher',
-          name: payee,
-          date,
-          amount,
-          remarks: `${voucherNo} • ${activity} (${mode})${desc ? ' — ' + desc : ''}`,
-          createdBy: currentUser?.username || 'System',
-          createdAt: nowIso,
-          editedBy: null,
-          editedAt: null,
-          history: []
-        };
-        if (existingIdx !== -1) appState.records.cheque_details[existingIdx] = entry;
-        else appState.records.cheque_details.unshift(entry);
-        appendActivityLog('CREATE', 'Accounts', `Voucher ${voucherNo} posted as ${ledgerType} (${formatINR(amount)})`);
-        persistState();
-        renderAll();
-        showToast(`Voucher ${voucherNo} saved and reflected in Accounts as ${ledgerType}.`, 'success');
-      } else {
-        showToast('Please enter a valid amount before saving.', 'error');
+      if (!tab || tab.id !== 'building_activity') {
+        section.classList.add('hidden');
         return;
       }
-      closeVoucherModal();
+
+      const rows = appState.records.building_activity || [];
+      const isAfter10th = new Date().getDate() >= 10;
+      const pending = rows.filter(r => {
+        const isRecurring = r.category === 'Classes' || r.category === 'Car Parking Rental';
+        return r.paymentStatus === 'Not Paid' || (isRecurring && isAfter10th && r.paymentStatus !== 'Paid');
+      });
+
+      section.classList.remove('hidden');
+      countBadge.textContent = `${pending.length} Pending`;
+
+      if (pending.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-xs text-emerald-800 font-medium flex items-center gap-2">
+          <i class="fa-solid fa-circle-check text-emerald-600"></i>
+          <span>All recurring payments for Classes &amp; Car Rental are up to date!</span>
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = pending.map(r => {
+        const amt = Number(r.totalAmount) || ((Number(r.numKids) || 0) * (Number(r.amountPerKid) || 0));
+        return `<div class="bg-white rounded-2xl border-2 border-rose-200 p-4 shadow-xs flex flex-col justify-between gap-3">
+          <div class="flex items-start justify-between gap-2">
+            <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold uppercase tracking-wider">${escapeHtml(r.category || 'Activity')}</span>
+            <span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">Not Paid</span>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(r.name || 'Unnamed')}</p>
+            <p class="text-xs text-slate-500 truncate">${escapeHtml(r.activityType || '—')}</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <span class="text-base font-extrabold text-rose-700">${formatINR(amt)}</span>
+            <button type="button" onclick="markActivityPaid('${r.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition">
+              Mark Paid
+            </button>
+          </div>
+        </div>`;
+      }).join('');
     }
 
     function populateMonthFilter(tab) {
@@ -1042,62 +1268,86 @@
       const rows = appState.records[tab.id] || [];
 
       if (tab.id === 'cheque_details') {
-        const credit = rows.filter(r => r.type === 'Credit').reduce((s, r) => s + (Number(r.amount) || 0), 0);
-        const debit = rows.filter(r => r.type === 'Debit').reduce((s, r) => s + (Number(r.amount) || 0), 0);
-        const net = credit - debit;
+        const pendingV = rows.filter(r => r.type === 'Debit' && r.approvalStatus === 'Pending Approval').length;
         container.innerHTML = `
-          ${kpiCard('Total Entries', rows.length, 'fa-list', 'text-slate-700', 'bg-slate-100')}
-          ${kpiCard('Total Credit (Income)', formatINR(credit), 'fa-arrow-trend-up', 'text-emerald-700', 'bg-emerald-50')}
-          ${kpiCard('Total Debit (Payouts)', formatINR(debit), 'fa-arrow-trend-down', 'text-rose-700', 'bg-rose-50')}
-          ${kpiCard('Net Balance', formatINR(net), 'fa-scale-balanced', net >= 0 ? 'text-emerald-700' : 'text-rose-700', net >= 0 ? 'bg-emerald-50' : 'bg-rose-50')}
+          ${kpiCard('Pending Approvals', pendingV, 'fa-hourglass-half', 'text-amber-700', 'bg-amber-50', {
+            onClick: 'togglePendingApprovalsFilter()',
+            active: pendingOnlyFilter,
+            subtitle: pendingOnlyFilter ? 'Filter active • Click to show all' : 'Click to filter pending approvals'
+          })}
         `;
         return;
       }
 
       let totalAmount = 0;
       rows.forEach(r => {
-        if (tab.id === 'building_activity') totalAmount += Number(r.totalAmount) || 0;
-        else if (tab.id === 'move_in_out') totalAmount += (Number(r.amountPaid) || 0) + (Number(r.depositAmount) || 0);
-        else if (tab.id === 'car_parking_rental') totalAmount += Number(r.monthlyRent) || 0;
-        else {
+        if (tab.id === 'building_activity') {
+          totalAmount += Number(r.totalAmount) || ((Number(r.numKids) || 0) * (Number(r.amountPerKid) || 0));
+        } else if (tab.id === 'move_in_out') {
+          totalAmount += (Number(r.amountPaid) || 0) + (Number(r.depositAmount) || 0);
+        } else {
           const cf = tab.fields.find(f => f.type === 'currency');
           if (cf) totalAmount += Number(r[cf.key]) || 0;
         }
       });
 
-      const activeCount = tab.id === 'car_parking_rental' ? rows.filter(r => r.status === 'Active').length : rows.filter(r => (r.date || r.dateOfPayment || '').startsWith(new Date().toISOString().slice(0, 7))).length;
-      const lastUpdated = rows[0]?.createdAt ? new Date(rows[0].createdAt).toLocaleDateString('en-IN') : '—';
-
       container.innerHTML = `
         ${kpiCard('Total Records', rows.length, 'fa-database', 'text-slate-700', 'bg-slate-100')}
-        ${kpiCard('Total Amount', formatINR(totalAmount), 'fa-indian-rupee-sign', 'text-amber-700', 'bg-amber-50')}
-        ${kpiCard(tab.id === 'car_parking_rental' ? 'Active Slots' : 'This Month', activeCount, 'fa-calendar-check', 'text-sky-700', 'bg-sky-50')}
-        ${kpiCard('Latest Entry', lastUpdated, 'fa-clock', 'text-slate-700', 'bg-slate-100')}
+        ${kpiCard('Total Value', formatINR(totalAmount), 'fa-indian-rupee-sign', 'text-amber-700', 'bg-amber-50')}
+        ${kpiCard('Active Tab', tab.name, 'fa-folder-open', 'text-sky-700', 'bg-sky-50')}
+        ${kpiCard('Role', currentUser?.role || 'User', 'fa-user-shield', 'text-emerald-700', 'bg-emerald-50')}
       `;
     }
 
-    function kpiCard(label, value, icon, iconColor, bgColor) {
-      return `<div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-4 shadow-xs">
+    function kpiCard(label, value, icon, iconColor, bgColor, opts = {}) {
+      const clickable = !!opts.onClick;
+      const activeCls = opts.active ? 'ring-2 ring-amber-500 border-amber-400 bg-amber-50/40' : 'border-slate-200';
+      const cursorCls = clickable ? 'cursor-pointer hover:border-amber-400 transition' : '';
+      const attr = clickable ? `role="button" tabindex="0" onclick="${opts.onClick}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${opts.onClick};}"` : '';
+      const sub = opts.subtitle ? `<p class="text-[10px] font-medium text-amber-700 mt-0.5 truncate">${escapeHtml(opts.subtitle)}</p>` : '';
+      return `<div ${attr} class="bg-white rounded-2xl border ${activeCls} ${cursorCls} p-4 flex items-center gap-4 shadow-xs">
         <div class="w-11 h-11 rounded-xl ${bgColor} ${iconColor} flex items-center justify-center text-lg shrink-0">
           <i class="fa-solid ${icon}"></i>
         </div>
         <div class="min-w-0">
           <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">${escapeHtml(label)}</p>
           <p class="text-lg font-bold text-slate-900 truncate">${escapeHtml(value)}</p>
+          ${sub}
         </div>
       </div>`;
+    }
+
+    function togglePendingApprovalsFilter() {
+      pendingOnlyFilter = !pendingOnlyFilter;
+      const sel = document.getElementById('approval-filter');
+      if (sel) sel.value = pendingOnlyFilter ? 'Pending Approval' : '';
+      renderKPIs(appState.tabs.find(t => t.id === 'cheque_details'));
+      renderTable();
     }
 
     function getFilteredRows(tab) {
       const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
       const month = document.getElementById('month-filter').value;
       const typeF = document.getElementById('type-filter').value;
-      return (appState.records[tab.id] || []).filter(r => {
+      const approvalF = document.getElementById('approval-filter')?.value || '';
+      const sourceRows = tab.id === 'voucher_receipt'
+        ? (appState.records.cheque_details || []).filter(r =>
+            (typeof r.refKey === 'string' && r.refKey.startsWith('voucher:')) ||
+            r.sourceTab === 'Collection Slip' ||
+            r.sourceTab === 'Payment Advice'
+          )
+        : (appState.records[tab.id] || []);
+      return sourceRows.filter(r => {
         if (month) {
           const d = r.date || r.dateOfPayment || (r.createdAt || '').slice(0, 10);
           if (!d.startsWith(month)) return false;
         }
-        if (tab.id === 'cheque_details' && typeF && r.type !== typeF) return false;
+        if ((tab.id === 'cheque_details' || tab.id === 'voucher_receipt') && typeF && r.type !== typeF) return false;
+        if (tab.id === 'cheque_details') {
+          const st = r.approvalStatus || (r.type === 'Credit' ? 'Received' : 'Approved');
+          if (pendingOnlyFilter && !(r.type === 'Debit' && st === 'Pending Approval')) return false;
+          if (approvalF && st !== approvalF) return false;
+        }
         if (q) {
           const hay = JSON.stringify(r).toLowerCase();
           if (!hay.includes(q)) return false;
@@ -1123,55 +1373,210 @@
       }
       empty.classList.add('hidden');
 
+      const isAfter10th = new Date().getDate() >= 10;
+
       body.innerHTML = rows.map(r => {
+        const isRecurring = tab.id === 'building_activity' && (r.category === 'Classes' || r.category === 'Car Parking Rental');
+        const isOverdue = isRecurring && isAfter10th && r.paymentStatus !== 'Paid';
+
         const tds = tab.fields.map(f => {
           const val = r[f.key];
           if (f.type === 'currency' || f.type === 'computed') {
             return `<td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">${formatINR(val)}</td>`;
           }
-          if (f.type === 'url' && val) {
-            return `<td class="px-4 py-3 whitespace-nowrap"><a href="${escapeHtml(val)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-semibold"><i class="fa-solid fa-up-right-from-square"></i> View Proof</a></td>`;
+          if (f.type === 'checkbox') {
+            return `<td class="px-4 py-3 whitespace-nowrap">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" ${val ? 'checked' : ''} onchange="toggleTreasurerVerified('${r.id}', this.checked)" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                <span class="text-xs ${val ? 'text-emerald-700 font-semibold' : 'text-slate-400'}">${val ? 'Verified' : 'No'}</span>
+              </label>
+            </td>`;
+          }
+          if (tab.id === 'building_activity' && f.key === 'paymentStatus') {
+            const st = isOverdue ? 'Not Paid' : (val || 'Not Paid');
+            const cls = st === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200';
+            return `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold ${cls}">${escapeHtml(st)}</span></td>`;
           }
           if (tab.id === 'cheque_details' && f.key === 'type') {
-            const cls = val === 'Credit' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200';
-            return `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold ${cls}">${escapeHtml(val || 'Debit')}</span></td>`;
+            const isCredit = val === 'Credit';
+            const cls = isCredit ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200';
+            return `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold ${cls}">${isCredit ? 'Collection Slip (Credit)' : 'Payment Advice (Debit)'}</span></td>`;
           }
-          if (tab.id === 'vouchers' && f.key === 'ledgerType') {
-            const cls = val === 'Credit' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200';
-            return `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold ${cls}">${escapeHtml(val || 'Debit')}</span></td>`;
+          if (tab.id === 'cheque_details' && f.key === 'approvalStatus') {
+            const st = val || (r.type === 'Credit' ? 'Received' : 'Approved');
+            const cls = st === 'Pending Approval'
+              ? 'bg-amber-50 text-amber-700 border-amber-200'
+              : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+            return `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold ${cls}">${escapeHtml(st)}</span></td>`;
+          }
+          if (tab.id === 'cheque_details' && f.key === 'reconciled') {
+            const isRec = val === 'Yes';
+            const cls = isRec ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-slate-100 text-slate-600 border-slate-200';
+            return `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold ${cls}">${escapeHtml(val || 'Pending')}</span></td>`;
           }
           return `<td class="px-4 py-3 text-slate-700 max-w-xs truncate" title="${escapeHtml(val ?? '')}">${escapeHtml(val ?? '—')}</td>`;
         }).join('');
 
-        return `<tr class="hover:bg-slate-50 transition">
+        const approveBtn = (
+          (tab.id === 'cheque_details' || tab.id === 'voucher_receipt') &&
+          r.type === 'Debit' &&
+          (r.approvalStatus === 'Pending Approval' || !r.approvalStatus) &&
+          currentUser?.role === 'Committee'
+        )
+          ? `<button type="button" onclick="openApproveVoucherModal('${r.id}')" title="Approve Voucher" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold mr-1">Approve</button>`
+          : '';
+
+        const canPrintRow = (tab.id === 'cheque_details' || tab.id === 'voucher_receipt')
+          ? (r.type === 'Credit' || r.approvalStatus === 'Approved')
+          : true;
+
+        const printRowBtn = canPrintRow
+          ? `<button type="button" onclick="openVoucherFromRow('${r.id}')" title="View & Print Voucher/Receipt" class="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50"><i class="fa-solid fa-print"></i></button>`
+          : '';
+
+        const markPaidBtn = (tab.id === 'building_activity' && r.paymentStatus !== 'Paid')
+          ? `<button type="button" onclick="markActivityPaid('${r.id}')" title="Mark as Paid" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold mr-1">Mark Paid</button>`
+          : '';
+
+        const deleteBtn = currentUser?.role === 'Committee'
+          ? `<button type="button" onclick="requestOrDeleteRecord('${r.id}')" title="Delete" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"><i class="fa-solid fa-trash-can"></i></button>`
+          : '';
+
+        return `<tr class="${isOverdue ? 'bg-rose-50/60' : 'hover:bg-slate-50'} transition">
           ${tds}
           <td class="px-4 py-3 text-right whitespace-nowrap">
             <div class="inline-flex items-center gap-1">
-              <button type="button" onclick="openVoucherFromRow('${r.id}')" title="Generate Voucher" class="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50"><i class="fa-solid fa-receipt"></i></button>
+              ${approveBtn}
+              ${markPaidBtn}
+              ${printRowBtn}
               <button type="button" onclick="openRecordModal('${r.id}')" title="Edit" class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50"><i class="fa-solid fa-pen-to-square"></i></button>
-              ${currentUser?.role === 'Committee' ? `<button type="button" onclick="requestOrDeleteRecord('${r.id}')" title="Delete" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+              ${deleteBtn}
             </div>
           </td>
         </tr>`;
       }).join('');
     }
 
-    function openRecordModal(recordId = null) {
+    function markActivityPaid(recordId) {
+      const rec = (appState.records.building_activity || []).find(r => r.id === recordId);
+      if (!rec) return;
+      rec.paymentStatus = 'Paid';
+      rec.editedBy = currentUser?.username || 'System';
+      rec.editedAt = new Date().toISOString();
+      appendActivityLog('PAID', 'Building Activity', `Marked "${rec.name}" (${rec.category}) as Paid`);
+      persistState();
+      renderAll();
+      showToast('Payment marked as Paid.', 'success');
+    }
+
+    function toggleTreasurerVerified(recordId, checked) {
+      const rec = (appState.records.building_activity || []).find(r => r.id === recordId);
+      if (!rec) return;
+      rec.treasurerVerified = !!checked;
+      rec.editedBy = currentUser?.username || 'System';
+      rec.editedAt = new Date().toISOString();
+      appendActivityLog('VERIFY', 'Building Activity', `Treasurer verified set to ${checked ? 'Yes' : 'No'} for "${rec.name}"`);
+      persistState();
+      renderTable();
+      showToast(checked ? 'Marked as Verified by Treasurer.' : 'Treasurer verification removed.', 'info');
+    }
+
+    function openAccountsChoiceModal() {
+      document.getElementById('accounts-choice-modal').classList.remove('hidden');
+    }
+
+    function closeAccountsChoiceModal() {
+      document.getElementById('accounts-choice-modal').classList.add('hidden');
+    }
+
+    function startAccountsReceipt() {
+      closeAccountsChoiceModal();
+      openRecordModal(null, true, 'Credit');
+    }
+
+    function startAccountsVoucher() {
+      closeAccountsChoiceModal();
+      openVoucherModal({ ledgerType: 'Debit' });
+    }
+
+    function openActivityChoiceModal() {
+      document.getElementById('activity-choice-modal').classList.remove('hidden');
+    }
+
+    function closeActivityChoiceModal() {
+      document.getElementById('activity-choice-modal').classList.add('hidden');
+    }
+
+    function startActivityCategory(category) {
+      closeActivityChoiceModal();
+      openRecordModal(null, true, null, category);
+    }
+
+    function openApproveVoucherModal(recordId) {
+      const rec = (appState.records.cheque_details || []).find(r => r.id === recordId);
+      if (!rec) return;
+      approvingVoucherId = recordId;
+      document.getElementById('approve-voucher-summary').textContent = `Approving voucher for ${rec.name} (${formatINR(rec.amount)}) dated ${rec.date}.`;
+      document.getElementById('approve-voucher-modal').classList.remove('hidden');
+    }
+
+    function closeApproveVoucherModal() {
+      document.getElementById('approve-voucher-modal').classList.add('hidden');
+      approvingVoucherId = null;
+    }
+
+    function confirmApproveVoucher() {
+      if (!approvingVoucherId) return;
+      const rec = (appState.records.cheque_details || []).find(r => r.id === approvingVoucherId);
+      if (!rec) return;
+      const approvedBy = document.getElementById('approve-by-select').value;
+      rec.approvalStatus = 'Approved';
+      rec.approvedBy = approvedBy;
+      rec.editedBy = currentUser?.username || 'Committee';
+      rec.editedAt = new Date().toISOString();
+      appendActivityLog('APPROVE', 'Accounts', `Voucher for ${rec.name} (${formatINR(rec.amount)}) approved by ${approvedBy}`);
+      persistState();
+      closeApproveVoucherModal();
+      renderAll();
+      showToast(`Voucher approved by ${approvedBy}.`, 'success');
+    }
+
+    function openRecordModal(recordId = null, bypassAccountsChoice = false, forceAccountsType = null, forceActivityCategory = null) {
       const tab = appState.tabs.find(t => t.id === activeTabId);
       if (!tab) return;
-      if (tab.id === 'vouchers') {
-        if (recordId) openVoucherFromRow(recordId);
-        else openVoucherModal();
+      if (tab.id === 'cheque_details' && !recordId) {
+        showToast('Accounts is read-only for new entries. Add records in other tabs or Voucher & Receipt.', 'info');
+        return;
+      }
+      if (tab.id === 'voucher_receipt' && !recordId && !bypassAccountsChoice) {
+        openAccountsChoiceModal();
+        return;
+      }
+      if (tab.id === 'building_activity' && !recordId && !bypassAccountsChoice) {
+        openActivityChoiceModal();
         return;
       }
       editingRecordId = recordId;
       const existing = recordId ? (appState.records[tab.id] || []).find(r => r.id === recordId) : null;
-      document.getElementById('record-modal-title').textContent = existing ? `Edit ${tab.name} Record` : `Add ${tab.name} Record`;
+      document.getElementById('record-modal-title').textContent = existing
+        ? `Edit ${tab.name} Record`
+        : (tab.id === 'cheque_details' && forceAccountsType === 'Credit'
+          ? 'Add Receipt (Credit)'
+          : (tab.id === 'building_activity' && forceActivityCategory
+            ? `Add ${forceActivityCategory} Record`
+            : `Add ${tab.name} Record`));
 
       const fieldsDiv = document.getElementById('record-form-fields');
-      fieldsDiv.innerHTML = tab.fields.filter(f => f.type !== 'computed').map(f => {
-        const val = existing ? (existing[f.key] ?? '') : (f.type === 'date' ? new Date().toISOString().split('T')[0] : '');
+      fieldsDiv.innerHTML = tab.fields.filter(f => f.type !== 'computed' && !(tab.id === 'cheque_details' && (f.key === 'approvalStatus' || f.key === 'approvedBy' || f.key === 'reconciled'))).map(f => {
+        let val = existing ? (existing[f.key] ?? '') : (f.type === 'date' ? new Date().toISOString().split('T')[0] : '');
+        if (!existing && tab.id === 'cheque_details' && f.key === 'type' && forceAccountsType) val = forceAccountsType;
+        if (!existing && tab.id === 'cheque_details' && f.key === 'sourceTab' && forceAccountsType === 'Credit') val = 'Collection Slip';
+        if (!existing && tab.id === 'building_activity' && f.key === 'category' && forceActivityCategory) val = forceActivityCategory;
         const reqAttr = f.required ? 'required' : '';
+
+        if (f.type === 'checkbox') {
+          return `<div class="pt-1"><label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer"><input id="field-${f.key}" type="checkbox" ${val ? 'checked' : ''} class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" /><span>${escapeHtml(f.label)}</span></label></div>`;
+        }
         if (f.type === 'textarea') {
           return `<div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">${escapeHtml(f.label)}${f.required ? ' *' : ''}</label><textarea id="field-${f.key}" rows="2" ${reqAttr} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">${escapeHtml(val)}</textarea></div>`;
         }
@@ -1203,10 +1608,12 @@
       const tab = appState.tabs.find(t => t.id === activeTabId);
       if (!tab) return;
       const payload = {};
-      tab.fields.filter(f => f.type !== 'computed').forEach(f => {
+      tab.fields.filter(f => f.type !== 'computed' && !(tab.id === 'cheque_details' && (f.key === 'approvalStatus' || f.key === 'approvedBy'))).forEach(f => {
         const el = document.getElementById(`field-${f.key}`);
         if (!el) return;
-        payload[f.key] = (f.type === 'currency' || f.type === 'number') ? (Number(el.value) || 0) : el.value.trim();
+        if (f.type === 'checkbox') payload[f.key] = !!el.checked;
+        else if (f.type === 'currency' || f.type === 'number') payload[f.key] = Number(el.value) || 0;
+        else payload[f.key] = el.value.trim();
       });
       if (tab.id === 'building_activity') {
         payload.totalAmount = (Number(payload.numKids) || 0) * (Number(payload.amountPerKid) || 0);
@@ -1235,6 +1642,10 @@
             showToast('Duplicate entry blocked: an identical record already exists in Accounts.', 'error');
             return;
           }
+          payload.approvalStatus = payload.type === 'Debit'
+            ? (currentUser?.role === 'Committee' ? 'Approved' : 'Pending Approval')
+            : 'Received';
+          payload.approvedBy = payload.type === 'Debit' && currentUser?.role === 'Committee' ? currentUser.username : '-';
         }
         const newId = 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         appState.records[tab.id].unshift({ id: newId, ...payload, createdBy: currentUser.username, createdAt: nowIso, editedBy: null, editedAt: null, history: [] });
@@ -1251,129 +1662,213 @@
     function requestOrDeleteRecord(recordId) {
       const tab = appState.tabs.find(t => t.id === activeTabId);
       if (!tab) return;
-      if (currentUser?.role === 'Committee') {
-        appState.records[tab.id] = (appState.records[tab.id] || []).filter(r => r.id !== recordId);
-        removeLinkedAccountsEntry(tab.id, recordId);
-        appendActivityLog('DELETE', tab.name, `Deleted record ${recordId}`);
-        persistState();
-        renderAll();
-        showToast('Record deleted.', 'success');
-      } else {
+      if (currentUser?.role !== 'Committee') {
         showToast('Only Committee members can delete records.', 'error');
+        return;
       }
-    }
+      const targetKey = tab.id === 'voucher_receipt' ? 'cheque_details' : tab.id;
+      const targetList = appState.records[targetKey] || [];
+      const recToDelete = targetList.find(r => r.id === recordId);
 
-    function updatePendingDeleteBadge() {
-      const badge = document.getElementById('pending-delete-badge');
-      if (!badge) return;
-      const pending = (appState.deleteRequests || []).filter(r => r.status === 'Pending').length;
-      badge.textContent = pending;
-      badge.classList.toggle('hidden', pending === 0);
-    }
+      // Remove from the target list
+      appState.records[targetKey] = targetList.filter(r => r.id !== recordId);
 
-    function openDeleteRequestsModal() {
-      const list = document.getElementById('delete-requests-list');
-      const reqs = appState.deleteRequests || [];
-      if (reqs.length === 0) {
-        list.innerHTML = `<p class="text-center text-slate-400 py-8">No delete requests yet.</p>`;
-      } else {
-        list.innerHTML = reqs.map(r => `<div class="border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3">
-          <div>
-            <p class="font-semibold text-slate-900">${escapeHtml(r.summary)} <span class="text-xs font-normal text-slate-500">(${escapeHtml(r.tabName)})</span></p>
-            <p class="text-xs text-slate-500">Requested by ${escapeHtml(r.requestedBy)} • Status: <strong>${escapeHtml(r.status)}</strong></p>
-          </div>
-          ${r.status === 'Pending' && currentUser?.role === 'Committee' ? `<div class="flex gap-2">
-            <button type="button" onclick="approveDeleteRequest('${r.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Approve</button>
-            <button type="button" onclick="rejectDeleteRequest('${r.id}')" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-semibold">Reject</button>
-          </div>` : ''}
-        </div>`).join('');
+      if (tab.id !== 'cheque_details' && tab.id !== 'voucher_receipt') {
+        removeLinkedAccountsEntry(tab.id, recordId);
+      } else if (recToDelete && typeof recToDelete.refKey === 'string' && recToDelete.refKey.startsWith('tab:')) {
+        // Also remove the source tab record so autoReconcileAllTabsToAccounts() does not recreate it
+        const parts = recToDelete.refKey.split(':');
+        const sourceTabId = parts[1];
+        const sourceRecordId = parts.slice(2).join(':');
+        if (sourceTabId && sourceRecordId && Array.isArray(appState.records[sourceTabId])) {
+          appState.records[sourceTabId] = appState.records[sourceTabId].filter(r => r.id !== sourceRecordId);
+        }
       }
-      document.getElementById('delete-requests-modal').classList.remove('hidden');
-    }
 
-    function closeDeleteRequestsModal() {
-      document.getElementById('delete-requests-modal').classList.add('hidden');
-    }
-
-    function approveDeleteRequest(reqId) {
-      const req = (appState.deleteRequests || []).find(r => r.id === reqId);
-      if (!req) return;
-      appState.records[req.tabId] = (appState.records[req.tabId] || []).filter(r => r.id !== req.recordId);
-      removeLinkedAccountsEntry(req.tabId, req.recordId);
-      req.status = 'Approved';
-      appendActivityLog('DELETE_APPROVED', req.tabName, `Approved deletion of ${req.summary}`);
+      appendActivityLog('DELETE', tab.name, `Deleted record ${recordId}`);
       persistState();
-      openDeleteRequestsModal();
       renderAll();
-      showToast('Delete request approved.', 'success');
-    }
-
-    function rejectDeleteRequest(reqId) {
-      const req = (appState.deleteRequests || []).find(r => r.id === reqId);
-      if (!req) return;
-      req.status = 'Rejected';
-      appendActivityLog('DELETE_REJECTED', req.tabName, `Rejected deletion of ${req.summary}`);
-      persistState();
-      openDeleteRequestsModal();
-      updatePendingDeleteBadge();
-      showToast('Delete request rejected.', 'info');
+      showToast('Record deleted.', 'success');
     }
 
     function openVoucherModal(prefill = {}) {
       const tab = appState.tabs.find(t => t.id === activeTabId);
-      document.getElementById('v-no').value = prefill.no || ('VCH-' + String(Math.floor(1000 + Math.random() * 9000)));
+      const ledgerType = prefill.ledgerType || 'Debit';
+      const isCredit = ledgerType === 'Credit';
+      const prefix = isCredit ? 'RCP-' : 'VCH-';
+
+      activeVoucherRecordId = prefill.recordId || null;
+      document.getElementById('v-no').value = prefill.no || (prefix + String(Math.floor(1000 + Math.random() * 9000)));
       document.getElementById('v-date').value = prefill.date || new Date().toISOString().split('T')[0];
       document.getElementById('v-payee').value = prefill.payee || '';
       document.getElementById('v-amount').value = prefill.amount || '';
-      document.getElementById('v-activity').value = prefill.activity || (tab ? tab.name : '');
+      document.getElementById('v-activity').value = prefill.activity || (isCredit ? 'Maintenance / Society Collection' : (tab?.id === 'voucher_receipt' ? 'Vendor Payment' : (tab ? tab.name : '')));
       document.getElementById('v-mode').value = prefill.mode || 'UPI';
       document.getElementById('v-desc').value = prefill.desc || '';
-      document.getElementById('v-ledger-type').value = prefill.ledgerType || 'Debit';
-      document.getElementById('v-post-accounts').checked = true;
-      updateVoucherPreview();
+      document.getElementById('v-ledger-type').value = ledgerType;
+
+      const modalTitle = document.querySelector('#voucher-modal h3');
+      const modalSub = document.querySelector('#voucher-modal p.text-xs.text-slate-300');
+      const payeeLabel = document.querySelector('label[for="v-payee"]') || document.getElementById('v-payee')?.previousElementSibling;
+      const activityLabel = document.getElementById('v-activity')?.previousElementSibling;
+      const noLabel = document.getElementById('v-no')?.previousElementSibling;
+
+      if (modalTitle) modalTitle.textContent = isCredit ? 'Collection Slip (Receipt)' : 'Payment Advice (Voucher)';
+      if (modalSub) {
+        modalSub.textContent = isCredit
+          ? 'Incoming payment to Amoda Valmark • Auto-posts to Accounts as Credit'
+          : 'Outgoing payment by Amoda Valmark • Submits for Committee approval';
+      }
+      if (noLabel) noLabel.textContent = isCredit ? 'Receipt No.' : 'Voucher No.';
+      if (payeeLabel) payeeLabel.textContent = isCredit ? 'Received From (Payer / Resident)' : 'Payee / Party Name';
+      if (activityLabel) activityLabel.textContent = isCredit ? 'Collection Head / Purpose' : 'Activity / Expense Head';
+
+      updateVoucherPreview(prefill.approvalStatus, prefill.approvedBy);
       document.getElementById('voucher-modal').classList.remove('hidden');
     }
 
     function openVoucherFromRow(recordId) {
       const tab = appState.tabs.find(t => t.id === activeTabId);
-      const r = (appState.records[tab.id] || []).find(x => x.id === recordId);
+      const sourceList = tab?.id === 'voucher_receipt'
+        ? (appState.records.cheque_details || [])
+        : (appState.records[tab.id] || []);
+      const r = sourceList.find(x => x.id === recordId);
       if (!r) return;
+      const parsedNo = (r.voucherNo || (r.remarks || '').match(/\b(?:RCP|VCH)-[A-Za-z0-9-]+\b/)?.[0]) || '';
       openVoucherModal({
-        no: r.voucherNo || undefined,
+        recordId: r.id,
+        no: parsedNo,
         date: r.date || r.dateOfPayment || new Date().toISOString().split('T')[0],
-        payee: r.payee || r.vendorName || r.residentName || r.name || r.title || '',
-        amount: r.totalAmount || r.amount || r.monthlyRent || r.amountPaid || '',
-        activity: r.activity || r.activityType || tab.name,
-        mode: r.mode || r.paymentMode || 'UPI',
+        payee: r.vendorName || r.residentName || r.name || r.title || '',
+        amount: r.totalAmount || r.amount || r.amountPaid || '',
+        activity: r.activityType || r.sourceTab || tab.name,
+        mode: r.paymentMode || r.mode || 'UPI',
         desc: r.remarks || r.description || '',
-        ledgerType: r.ledgerType || r.type || tab.ledgerType || 'Debit'
+        ledgerType: r.type || tab.ledgerType || 'Debit',
+        approvalStatus: r.approvalStatus,
+        approvedBy: r.approvedBy
       });
     }
 
     function closeVoucherModal() {
       document.getElementById('voucher-modal').classList.add('hidden');
+      activeVoucherRecordId = null;
     }
 
-    function updateVoucherPreview() {
-      document.getElementById('vp-no').textContent = document.getElementById('v-no').value || 'VCH-0000';
-      document.getElementById('vp-date').textContent = document.getElementById('v-date').value || '-';
-      document.getElementById('vp-payee').textContent = document.getElementById('v-payee').value || '-';
-      document.getElementById('vp-mode').textContent = document.getElementById('v-mode').value || '-';
-      document.getElementById('vp-activity').textContent = document.getElementById('v-activity').value || '-';
-      document.getElementById('vp-desc').textContent = document.getElementById('v-desc').value || '-';
-      document.getElementById('vp-amount').textContent = formatINR(document.getElementById('v-amount').value);
-      const lt = document.getElementById('v-ledger-type').value || 'Debit';
+    function updateVoucherPreview(overrideStatus = null, overrideApprovedBy = null) {
+      const lt = document.getElementById('v-ledger-type')?.value || 'Debit';
+      const linked = activeVoucherRecordId
+        ? (appState.records.cheque_details || []).find(r => r.id === activeVoucherRecordId)
+        : null;
+      const status = overrideStatus || linked?.approvalStatus || (lt === 'Credit' ? 'Received' : 'Pending Approval');
+      const approvedBy = overrideApprovedBy || linked?.approvedBy || '';
+      const managerName = (appState?.managerName || currentUser?.username || 'Manager').trim();
+
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+
+      setText('vp-no', document.getElementById('v-no')?.value || 'VCH-0000');
+      setText('vp-date', document.getElementById('v-date')?.value || '-');
+      setText('vp-payee', document.getElementById('v-payee')?.value || '-');
+      setText('vp-mode', document.getElementById('v-mode')?.value || '-');
+      setText('vp-activity', document.getElementById('v-activity')?.value || '-');
+      setText('vp-desc', document.getElementById('v-desc')?.value || '-');
+      setText('vp-amount', formatINR(document.getElementById('v-amount')?.value));
+      setText('vp-manager-name', managerName || '—');
+
       const badge = document.getElementById('vp-ledger');
-      badge.textContent = lt;
-      badge.className = `inline-block mt-1 px-2 py-0.5 rounded font-semibold text-[10px] ${lt === 'Credit' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`;
+      if (badge) {
+        badge.textContent = lt === 'Credit' ? 'Collection Slip (Credit)' : `Payment Advice (Debit) • ${status}`;
+        badge.className = `inline-block mt-1 px-2 py-0.5 rounded font-semibold text-[10px] ${lt === 'Credit' ? 'bg-emerald-100 text-emerald-700' : (status === 'Approved' ? 'bg-blue-100 text-blue-700' : 'bg-rose-100 text-rose-700')}`;
+      }
+
+      setText('sd-doc-type', lt === 'Credit' ? 'Collection Slip' : 'Payment Advice');
+      setText('sd-status', status);
+      setText('sd-approved-by', approvedBy && approvedBy !== '-' && approvedBy !== 'Pending' ? approvedBy : '—');
+      setText('sd-manager', managerName || '—');
+      setText('sd-ref', `${document.getElementById('v-no')?.value || 'VCH-0000'} • ${document.getElementById('v-mode')?.value || 'UPI'}`);
+
+      // Show official stamp on Receipts (Credit) and Committee-approved Vouchers (Debit)
+      const isStamped = lt === 'Credit' || status === 'Approved';
+      const stampWrap = document.getElementById('vp-stamp-wrap');
+      const stampPending = document.getElementById('vp-stamp-pending');
+      if (stampWrap && stampPending) {
+        if (isStamped) {
+          stampWrap.classList.remove('hidden');
+          stampWrap.classList.add('flex');
+          stampPending.classList.add('hidden');
+        } else {
+          stampWrap.classList.add('hidden');
+          stampWrap.classList.remove('flex');
+          stampPending.classList.remove('hidden');
+        }
+      }
+      setText(
+        'vp-approved-by-label',
+        lt === 'Credit'
+          ? 'Official Receipt Stamp'
+          : (approvedBy && approvedBy !== '-' && approvedBy !== 'Pending' ? `Approved by ${approvedBy}` : 'Approved')
+      );
+
+      const submitBtn = document.getElementById('v-submit-btn');
+      const printBtn = document.getElementById('v-print-btn');
+      if (submitBtn && printBtn) {
+        if (lt === 'Credit' || status === 'Approved') {
+          submitBtn.classList.add('hidden');
+          printBtn.classList.remove('hidden');
+        } else {
+          submitBtn.classList.remove('hidden');
+          printBtn.classList.add('hidden');
+        }
+      }
     }
 
     function printVoucher() {
+      const lt = document.getElementById('v-ledger-type')?.value || 'Debit';
+      const linked = activeVoucherRecordId
+        ? (appState.records.cheque_details || []).find(r => r.id === activeVoucherRecordId)
+        : null;
+      if (lt === 'Debit' && linked?.approvalStatus !== 'Approved') {
+        showToast('Voucher must be approved by the Committee before printing.', 'error');
+        return;
+      }
       updateVoucherPreview();
-      window.print();
+      const printArea = document.getElementById('voucher-print-area');
+      if (!printArea) {
+        window.print();
+        return;
+      }
+      const win = window.open('', '_blank', 'width=900,height=700');
+      if (!win) {
+        window.print();
+        return;
+      }
+      win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(document.getElementById('v-no')?.value || 'Voucher')}</title>
+  <script src="https://cdn.tailwindcss.com"><\/script>
+  <style>
+    body { font-family: 'Inter', Arial, sans-serif; padding: 24px; background: #fff; }
+    @media print { body { padding: 0; } }
+  </style>
+</head>
+<body>
+  ${printArea.outerHTML}
+  <script>
+    window.onload = function() {
+      setTimeout(function() { window.print(); window.close(); }, 350);
+    };
+  <\/script>
+</body>
+</html>`);
+      win.document.close();
     }
 
-    function saveVoucherToAccountsAndPrint() {
+    function submitVoucherForApproval() {
       const voucherNo = document.getElementById('v-no').value.trim() || 'VOUCHER';
       const date = document.getElementById('v-date').value || new Date().toISOString().split('T')[0];
       const payee = document.getElementById('v-payee').value.trim() || 'General Payee';
@@ -1382,315 +1877,120 @@
       const mode = document.getElementById('v-mode').value || 'UPI';
       const desc = document.getElementById('v-desc').value.trim();
       const ledgerType = document.getElementById('v-ledger-type').value || 'Debit';
-      const shouldPost = document.getElementById('v-post-accounts').checked;
 
-      if (shouldPost && amount > 0) {
-        if (!Array.isArray(appState.records.cheque_details)) appState.records.cheque_details = [];
-        const nowIso = new Date().toISOString();
-        const refKey = `voucher:${voucherNo}`;
-        const sig = getAccountSignature({ type: ledgerType, date, amount, name: payee });
-        const existingIdx = appState.records.cheque_details.findIndex(r => r.refKey === refKey || (!r.refKey && getAccountSignature(r) === sig));
-        const entry = {
-          id: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].id : ('vch_' + Date.now()),
-          refKey,
-          type: ledgerType,
-          sourceTab: 'Voucher',
-          name: payee,
-          date,
-          amount,
-          remarks: `${voucherNo} • ${activity} (${mode})${desc ? ' — ' + desc : ''}`,
-          createdBy: currentUser?.username || 'System',
-          createdAt: nowIso,
-          editedBy: null,
-          editedAt: null,
-          history: []
-        };
-        if (existingIdx !== -1) appState.records.cheque_details[existingIdx] = entry;
-        else appState.records.cheque_details.unshift(entry);
-        appendActivityLog('CREATE', 'Accounts', `Voucher ${voucherNo} posted as ${ledgerType} (${formatINR(amount)})`);
-        persistState();
-        renderAll();
-        showToast(`Voucher ${voucherNo} posted to Accounts as ${ledgerType}.`, 'success');
+      if (amount <= 0) {
+        showToast('Please enter a valid amount greater than 0.', 'error');
+        return;
       }
-      printVoucher();
+
+      if (!Array.isArray(appState.records.cheque_details)) appState.records.cheque_details = [];
+      const nowIso = new Date().toISOString();
+      const refKey = `voucher:${voucherNo}`;
+      const sig = getAccountSignature({ type: ledgerType, date, amount, name: payee });
+      const existingIdx = appState.records.cheque_details.findIndex(r => r.refKey === refKey || (!r.refKey && getAccountSignature(r) === sig));
+      const isCredit = ledgerType === 'Credit';
+
+      const entry = {
+        id: existingIdx !== -1 ? appState.records.cheque_details[existingIdx].id : ('vch_' + Date.now()),
+        refKey,
+        voucherNo,
+        mode,
+        type: ledgerType,
+        sourceTab: isCredit ? 'Collection Slip' : 'Payment Advice',
+        name: payee,
+        date,
+        amount,
+        approvalStatus: isCredit ? 'Received' : 'Pending Approval',
+        approvedBy: isCredit ? '-' : 'Pending',
+        reconciled: isCredit ? 'Yes' : 'Pending',
+        managerName: appState.managerName || currentUser?.username || 'Manager',
+        remarks: `${voucherNo} • ${activity} (${mode})${desc ? ' — ' + desc : ''}`,
+        createdBy: currentUser?.username || 'System',
+        createdAt: nowIso,
+        editedBy: null,
+        editedAt: null,
+        history: []
+      };
+      if (existingIdx !== -1) appState.records.cheque_details[existingIdx] = entry;
+      else appState.records.cheque_details.unshift(entry);
+      appendActivityLog('SUBMIT_APPROVAL', 'Accounts', `${entry.sourceTab} ${voucherNo} submitted for approval (${formatINR(amount)})`);
+      persistState();
+      renderAll();
+      closeVoucherModal();
+      showToast(
+        isCredit
+          ? `Receipt ${voucherNo} saved in Accounts with official stamp.`
+          : `Voucher ${voucherNo} submitted for Committee approval.`,
+        'success'
+      );
     }
 
     function openAnalyticsModal() {
-      const acc = appState.records.cheque_details || [];
-      const credit = acc.filter(r => r.type === 'Credit').reduce((s, r) => s + (Number(r.amount) || 0), 0);
-      const debit = acc.filter(r => r.type === 'Debit').reduce((s, r) => s + (Number(r.amount) || 0), 0);
-      document.getElementById('analytics-kpis').innerHTML = `
-        ${kpiCard('Total Credit', formatINR(credit), 'fa-arrow-trend-up', 'text-emerald-700', 'bg-emerald-50')}
-        ${kpiCard('Total Debit', formatINR(debit), 'fa-arrow-trend-down', 'text-rose-700', 'bg-rose-50')}
-        ${kpiCard('Net Balance', formatINR(credit - debit), 'fa-scale-balanced', 'text-slate-700', 'bg-slate-100')}
-      `;
-
-      const maxCount = Math.max(1, ...appState.tabs.map(t => (appState.records[t.id] || []).length));
-      document.getElementById('analytics-bars').innerHTML = appState.tabs.map(t => {
-        const cnt = (appState.records[t.id] || []).length;
-        const pct = Math.round((cnt / maxCount) * 100);
-        return `<div class="text-xs">
-          <div class="flex justify-between mb-1"><span class="font-medium text-slate-700">${escapeHtml(t.name)}</span><span class="font-semibold text-slate-900">${cnt}</span></div>
-          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-amber-500 rounded-full" style="width:${pct}%"></div></div>
-        </div>`;
-      }).join('');
-
-      const logs = appState.activityLogs || [];
-      document.getElementById('activity-log-list').innerHTML = logs.length === 0
-        ? `<div class="p-4 text-center text-slate-400">No activity recorded yet.</div>`
-        : logs.slice(0, 100).map(l => `<div class="p-3 flex items-center justify-between gap-2">
-            <div><span class="font-bold text-slate-800">${escapeHtml(l.action)}</span> • <span class="text-slate-600">${escapeHtml(l.tabName)}</span> — ${escapeHtml(l.summary)}</div>
-            <div class="text-[11px] text-slate-400 shrink-0">${escapeHtml(l.actor)} • ${new Date(l.timestamp).toLocaleString('en-IN')}</div>
-          </div>`).join('');
-
-      document.getElementById('analytics-modal').classList.remove('hidden');
-    }
-
-    function closeAnalyticsModal() {
-      document.getElementById('analytics-modal').classList.add('hidden');
-    }
-
-    function openNewTabModal() {
-      document.getElementById('new-tab-name').value = '';
-      document.getElementById('new-tab-desc').value = '';
-      document.getElementById('new-tab-modal').classList.remove('hidden');
-    }
-
-    function closeNewTabModal() {
-      document.getElementById('new-tab-modal').classList.add('hidden');
-    }
-
-    document.getElementById('new-tab-form').addEventListener('submit', function (e) {
-      e.preventDefault();
-      const name = document.getElementById('new-tab-name').value.trim();
-      const desc = document.getElementById('new-tab-desc').value.trim();
-      const ledgerType = document.getElementById('new-tab-ledger').value;
-      if (!name) return;
-      const id = 'custom_' + Date.now();
-      appState.tabs.splice(Math.max(0, appState.tabs.length - 1), 0, {
-        id,
-        name,
-        icon: 'fa-folder',
-        desc: desc || `Custom records for ${name}`,
-        isCustom: true,
-        ledgerType: ledgerType || undefined,
-        fields: [
-          { key: 'name', label: 'Title / Name', type: 'text', required: true },
-          { key: 'date', label: 'Date', type: 'date', required: true },
-          { key: 'amount', label: 'Amount (₹)', type: 'currency', required: false },
-          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
-        ]
-      });
-      appState.records[id] = [];
-      appendActivityLog('CREATE_TAB', name, `Created custom tab "${name}"`);
-      persistState();
-      closeNewTabModal();
-      switchTab(id);
-      showToast(`Custom tab "${name}" created.`, 'success');
-    });
-
-    function exportCurrentTabCSV() {
-      const tab = appState.tabs.find(t => t.id === activeTabId);
-      if (!tab) return;
-      const rows = getFilteredRows(tab);
-      const headers = tab.fields.map(f => `"${f.label.replace(/"/g, '""')}"`).join(',');
-      const lines = rows.map(r => tab.fields.map(f => `"${String(r[f.key] ?? '').replace(/"/g, '""')}"`).join(','));
-      downloadCSV([headers, ...lines].join('\n'), `${tab.id}.csv`);
-    }
-
-    function exportLogsCSV() {
-      const logs = appState.activityLogs || [];
-      const headers = '"Timestamp","Actor","Action","Tab","Summary"';
-      const lines = logs.map(l => [
-        `"${String(l.timestamp || '').replace(/"/g, '""')}"`,
-        `"${String(l.actor || '').replace(/"/g, '""')}"`,
-        `"${String(l.action || '').replace(/"/g, '""')}"`,
-        `"${String(l.tabName || '').replace(/"/g, '""')}"`,
-        `"${String(l.summary || '').replace(/"/g, '""')}"`
-      ].join(','));
-      downloadCSV([headers, ...lines].join('\n'), 'amoda_valmark_activity_logs.csv');
-    }
-
-    function handleExcelImport(event) {
-      const file = event.target.files?.[0];
-      event.target.value = '';
-      if (!file) return;
-      if (typeof XLSX === 'undefined') {
-        showToast('Excel parser library failed to load. Check your internet connection.', 'error');
-        return;
-      }
-
-      const tab = appState.tabs.find(t => t.id === activeTabId);
-      if (!tab) return;
-
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: 'array', cellDates: true });
-          const sheetName = workbook.SheetNames[0];
-          const sheet = workbook.Sheets[sheetName];
-          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-
-          if (!rows.length) {
-            showToast('No rows found in the selected file.', 'error');
-            return;
-          }
-
-          if (!Array.isArray(appState.records[tab.id])) appState.records[tab.id] = [];
-          const nowIso = new Date().toISOString();
-          let importedCount = 0;
-
-          const normalizeKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-
-          rows.forEach((rawRow, idx) => {
-            const normRow = {};
-            Object.keys(rawRow).forEach(k => {
-              normRow[normalizeKey(k)] = rawRow[k];
-            });
-
-            const payload = {};
-            let hasAnyValue = false;
-
-            tab.fields.filter(f => f.type !== 'computed').forEach(f => {
-              const rawVal = normRow[normalizeKey(f.label)] !== undefined
-                ? normRow[normalizeKey(f.label)]
-                : (normRow[normalizeKey(f.key)] !== undefined ? normRow[normalizeKey(f.key)] : '');
-
-              if (f.type === 'currency' || f.type === 'number') {
-                const cleaned = String(rawVal ?? '').replace(/[^0-9.-]/g, '');
-                payload[f.key] = cleaned ? (Number(cleaned) || 0) : 0;
-              } else if (f.type === 'date') {
-                if (rawVal instanceof Date && !isNaN(rawVal)) {
-                  payload[f.key] = rawVal.toISOString().split('T')[0];
-                } else {
-                  const s = String(rawVal ?? '').trim();
-                  payload[f.key] = s || nowIso.split('T')[0];
-                }
-              } else {
-                payload[f.key] = String(rawVal ?? '').trim();
-              }
-
-              if (payload[f.key] !== '' && payload[f.key] !== 0) hasAnyValue = true;
-            });
-
-            if (!hasAnyValue) return;
-
-            if (tab.id === 'building_activity') {
-              payload.totalAmount = (Number(payload.numKids) || 0) * (Number(payload.amountPerKid) || 0);
-            }
-
-            const newId = 'imp_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5);
-            appState.records[tab.id].unshift({
-              id: newId,
-              ...payload,
-              createdBy: currentUser?.username || 'Excel Import',
-              createdAt: nowIso,
-              editedBy: null,
-              editedAt: null,
-              history: []
-            });
-            syncRecordToAccounts(tab, newId, payload, nowIso);
-            importedCount++;
-          });
-
-          if (importedCount === 0) {
-            showToast('No matching columns found. Use headers matching this tab (export CSV for a template).', 'error');
-            return;
-          }
-
-          appendActivityLog('IMPORT', tab.name, `Imported ${importedCount} rows from ${file.name}`);
-          persistState();
-          renderAll();
-          showToast(`Imported ${importedCount} record(s) into ${tab.name}!`, 'success');
-        } catch (err) {
-          console.error('Excel import error:', err);
-          showToast('Failed to import file: ' + err.message, 'error');
+      try {
+        if (!appState) loadState();
+        const modal = document.getElementById('analytics-modal');
+        if (!modal) {
+          showToast('Logs & Analytics modal not found.', 'error');
+          return;
         }
-      };
-      reader.readAsArrayBuffer(file);
-    }
 
-    function downloadCSV(content, filename) {
-      const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    }
+        const acc = Array.isArray(appState.records?.cheque_details) ? appState.records.cheque_details : [];
+        const credit = acc.filter(r => r && r.type === 'Credit').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const debit = acc.filter(r => r && r.type === 'Debit').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const kpiEl = document.getElementById('analytics-kpis');
+        if (kpiEl) {
+          kpiEl.innerHTML = `
+            ${kpiCard('Total Credit (Receipts)', formatINR(credit), 'fa-arrow-trend-up', 'text-emerald-700', 'bg-emerald-50')}
+            ${kpiCard('Total Debit (Vouchers)', formatINR(debit), 'fa-arrow-trend-down', 'text-rose-700', 'bg-rose-50')}
+            ${kpiCard('Net Balance', formatINR(credit - debit), 'fa-scale-balanced', 'text-slate-700', 'bg-slate-100')}
+          `;
+        }
 
-    document.getElementById('login-form').addEventListener('submit', function (e) {
-      e.preventDefault();
-      const username = document.getElementById('login-username').value.trim();
-      const password = document.getElementById('login-password').value;
-      const errorEl = document.getElementById('login-error');
+        const tabs = Array.isArray(appState.tabs) ? appState.tabs : [];
+        const getTabCount = (t) => {
+          if (t.id === 'voucher_receipt') {
+            return acc.filter(r =>
+              r && (
+                (typeof r.refKey === 'string' && r.refKey.startsWith('voucher:')) ||
+                r.sourceTab === 'Collection Slip' ||
+                r.sourceTab === 'Payment Advice'
+              )
+            ).length;
+          }
+          return Array.isArray(appState.records?.[t.id]) ? appState.records[t.id].length : 0;
+        };
+        const maxCount = Math.max(1, ...tabs.map(getTabCount));
+        const barsEl = document.getElementById('analytics-bars');
+        if (barsEl) {
+          barsEl.innerHTML = tabs.map(t => {
+            const cnt = getTabCount(t);
+            const pct = Math.round((cnt / maxCount) * 100);
+            return `<div class="text-xs">
+              <div class="flex justify-between mb-1"><span class="font-medium text-slate-700">${escapeHtml(t.name)}</span><span class="font-semibold text-slate-900">${cnt}</span></div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-amber-500 rounded-full" style="width:${pct}%"></div></div>
+            </div>`;
+          }).join('');
+        }
 
-      const USER_ACCOUNTS = {
-        manager: { role: 'Manager', password: 'manager123' },
-        committee: { role: 'Committee', password: 'committee123' },
-        resident: { role: 'Resident', password: 'resident123' }
-      };
+        const logs = Array.isArray(appState.activityLogs) ? appState.activityLogs : [];
+        const logListEl = document.getElementById('activity-log-list');
+        if (logListEl) {
+          logListEl.innerHTML = logs.length === 0
+            ? `<div class="p-4 text-center text-slate-400">No activity recorded yet.</div>`
+            : logs.slice(0, 100).map(l => {
+                const ts = l && l.timestamp ? new Date(l.timestamp) : null;
+                const tsLabel = ts && !isNaN(ts.getTime()) ? ts.toLocaleString('en-IN') : '—';
+                return `<div class="p-3 flex items-center justify-between gap-2">
+                  <div><span class="font-bold text-slate-800">${escapeHtml(l?.action || 'LOG')}</span> • <span class="text-slate-600">${escapeHtml(l?.tabName || 'Portal')}</span> — ${escapeHtml(l?.summary || '')}</div>
+                  <div class="text-[11px] text-slate-400 shrink-0">${escapeHtml(l?.actor || 'System')} • ${escapeHtml(tsLabel)}</div>
+                </div>`;
+              }).join('');
+        }
 
-      if (!username) return;
-      const account = USER_ACCOUNTS[username.toLowerCase()];
-      if (!account) {
-        errorEl.textContent = 'Unknown User ID. Use manager, committee, or resident.';
-        errorEl.classList.remove('hidden');
-        return;
-      }
-      if (password !== account.password) {
-        errorEl.textContent = 'Invalid password for this User ID.';
-        errorEl.classList.remove('hidden');
-        return;
-      }
-
-      errorEl.classList.add('hidden');
-      document.getElementById('login-password').value = '';
-      currentUser = { username, role: account.role };
-      localStorage.setItem(USER_KEY, JSON.stringify(currentUser));
-      if (account.role === 'Resident') {
-        openResidentView(false);
-      } else {
-        showApp();
-      }
-      pullFromGoogleSheet(false);
-    });
-
-    function handleLogout() {
-      localStorage.removeItem(USER_KEY);
-      currentUser = null;
-      document.getElementById('app-shell').classList.add('hidden');
-      document.getElementById('login-screen').classList.remove('hidden');
-    }
-
-    function showApp() {
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('resident-view').classList.add('hidden');
-      document.getElementById('app-shell').classList.remove('hidden');
-      document.getElementById('current-user-label').textContent = `${currentUser.username} (${currentUser.role})`;
-      renderAll();
-    }
-
-    function openResidentView(fromApp = false) {
-      residentOpenedFromApp = !!fromApp;
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('app-shell').classList.add('hidden');
-      document.getElementById('resident-view').classList.remove('hidden');
-      document.getElementById('resident-back-label').textContent = fromApp ? 'Back to Portal' : 'Back to Login';
-      renderResidentUpdates();
-      pullFromGoogleSheet(false);
-    }
-
-    function closeResidentView() {
-      document.getElementById('resident-view').classList.add('hidden');
-      if (residentOpenedFromApp && currentUser) {
-        document.getElementById('app-shell').classList.remove('hidden');
-      } else {
-        document.getElementById('login-screen').classList.remove('hidden');
+        modal.classList.remove('hidden');
+      } catch (err) {
+        console.error('openAnalyticsModal error:', err);
+        showToast('Could not open Logs & Analytics: ' + err.message, 'error');
       }
     }
 
@@ -1760,10 +2060,246 @@
       `).join('');
     }
 
+    // Login, Logout & View Navigation
+    function closeAnalyticsModal() {
+      const modal = document.getElementById('analytics-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function exportLogsCSV() {
+      const logs = Array.isArray(appState?.activityLogs) ? appState.activityLogs : [];
+      if (logs.length === 0) {
+        showToast('No activity logs to export.', 'info');
+        return;
+      }
+      const headers = ['Timestamp', 'Actor', 'Action', 'Tab', 'Summary'];
+      const rows = logs.map(l => [
+        l.timestamp || '',
+        l.actor || 'System',
+        l.action || 'LOG',
+        l.tabName || 'Portal',
+        l.summary || ''
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `amoda-valmark-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Activity logs exported to CSV.', 'success');
+    }
+
+    function exportCurrentTabCSV() {
+      const tab = appState.tabs.find(t => t.id === activeTabId);
+      if (!tab) return;
+      const rows = getFilteredRows(tab);
+      if (rows.length === 0) {
+        showToast('No records to export in this tab.', 'info');
+        return;
+      }
+      const headers = tab.fields.map(f => f.label);
+      const csvRows = rows.map(r => tab.fields.map(f => `"${String(r[f.key] ?? '').replace(/"/g, '""')}"`).join(','));
+      const csv = [headers.map(h => `"${h.replace(/"/g, '""')}"`).join(','), ...csvRows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `amoda-${tab.id}-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${rows.length} rows from ${tab.name}.`, 'success');
+    }
+
+    function handleExcelImport(event) {
+      const file = event?.target?.files?.[0];
+      if (!file) return;
+      const tab = appState.tabs.find(t => t.id === activeTabId);
+      if (!tab) return;
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel library not loaded. Please check your internet connection.', 'error');
+        event.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const json = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+          if (!Array.isArray(json) || json.length === 0) {
+            showToast('No rows found in the selected file.', 'info');
+            return;
+          }
+          const targetKey = tab.id === 'voucher_receipt' ? 'cheque_details' : tab.id;
+          if (!Array.isArray(appState.records[targetKey])) appState.records[targetKey] = [];
+          const nowIso = new Date().toISOString();
+          let imported = 0;
+          json.forEach(row => {
+            const payload = {};
+            tab.fields.forEach(f => {
+              const matchedKey = Object.keys(row).find(k => k.trim().toLowerCase() === f.label.toLowerCase() || k.trim().toLowerCase() === f.key.toLowerCase());
+              if (matchedKey !== undefined) {
+                const rawVal = row[matchedKey];
+                if (f.type === 'currency' || f.type === 'number') payload[f.key] = Number(String(rawVal).replace(/[^0-9.-]/g, '')) || 0;
+                else if (f.type === 'checkbox') payload[f.key] = String(rawVal).toLowerCase() === 'true' || String(rawVal).toLowerCase() === 'yes' || rawVal === 1;
+                else payload[f.key] = String(rawVal).trim();
+              }
+            });
+            if (tab.id === 'building_activity') {
+              payload.totalAmount = (Number(payload.numKids) || 0) * (Number(payload.amountPerKid) || 0);
+            }
+            const newId = 'imp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            appState.records[targetKey].unshift({
+              id: newId,
+              ...payload,
+              createdBy: currentUser?.username || 'Import',
+              createdAt: nowIso,
+              editedBy: null,
+              editedAt: null,
+              history: []
+            });
+            if (tab.id !== 'cheque_details' && tab.id !== 'voucher_receipt') {
+              syncRecordToAccounts(tab, newId, payload, nowIso);
+            }
+            imported++;
+          });
+          appendActivityLog('IMPORT', tab.name, `Imported ${imported} records from ${file.name}`);
+          persistState();
+          renderAll();
+          showToast(`Imported ${imported} records into ${tab.name}.`, 'success');
+        } catch (err) {
+          showToast('Import failed: ' + err.message, 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function openNewTabModal() {
+      document.getElementById('new-tab-modal')?.classList.remove('hidden');
+    }
+
+    function closeNewTabModal() {
+      document.getElementById('new-tab-modal')?.classList.add('hidden');
+      document.getElementById('new-tab-form')?.reset();
+    }
+
+    document.getElementById('new-tab-form')?.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const name = (document.getElementById('new-tab-name')?.value || '').trim();
+      const desc = (document.getElementById('new-tab-desc')?.value || '').trim();
+      const ledgerType = document.getElementById('new-tab-ledger')?.value || '';
+      if (!name) return;
+      const id = 'custom_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString(36);
+      const newTab = {
+        id,
+        name,
+        icon: 'fa-folder',
+        desc: desc || `Custom records tab for ${name}`,
+        isCustom: true,
+        ledgerType: ledgerType || undefined,
+        fields: [
+          { key: 'title', label: 'Title / Name', type: 'text', required: true },
+          { key: 'date', label: 'Date', type: 'date', required: true },
+          { key: 'amount', label: 'Amount (₹)', type: 'currency', required: false },
+          { key: 'remarks', label: 'Remarks', type: 'textarea', required: false }
+        ]
+      };
+      appState.tabs.push(newTab);
+      appState.records[id] = [];
+      appendActivityLog('CREATE_TAB', name, `Created custom tab "${name}"`);
+      persistState();
+      closeNewTabModal();
+      switchTab(id);
+      showToast(`Created tab "${name}".`, 'success');
+    });
+
+    function showApp() {
+      document.getElementById('login-screen')?.classList.add('hidden');
+      document.getElementById('resident-view')?.classList.add('hidden');
+      document.getElementById('app-shell')?.classList.remove('hidden');
+      const label = document.getElementById('current-user-label');
+      if (label && currentUser) {
+        label.textContent = `${currentUser.username} (${currentUser.role})`;
+      }
+      renderAll();
+    }
+
+    function handleLogout() {
+      currentUser = null;
+      localStorage.removeItem(USER_KEY);
+      document.getElementById('app-shell')?.classList.add('hidden');
+      document.getElementById('resident-view')?.classList.add('hidden');
+      document.getElementById('login-screen')?.classList.remove('hidden');
+      const pw = document.getElementById('login-password');
+      if (pw) pw.value = '';
+      showToast('Signed out successfully.', 'info');
+    }
+
+    function openResidentView(fromApp = false) {
+      residentOpenedFromApp = !!fromApp;
+      document.getElementById('login-screen')?.classList.add('hidden');
+      document.getElementById('app-shell')?.classList.add('hidden');
+      document.getElementById('resident-view')?.classList.remove('hidden');
+      const backLabel = document.getElementById('resident-back-label');
+      if (backLabel) backLabel.textContent = fromApp ? 'Back to Portal' : 'Back to Login';
+      renderResidentUpdates();
+    }
+
+    function closeResidentView() {
+      document.getElementById('resident-view')?.classList.add('hidden');
+      if (residentOpenedFromApp && currentUser && currentUser.role !== 'Resident') {
+        document.getElementById('app-shell')?.classList.remove('hidden');
+      } else {
+        document.getElementById('login-screen')?.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('login-form')?.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const username = (document.getElementById('login-username')?.value || '').trim();
+      const password = (document.getElementById('login-password')?.value || '').trim();
+      const errorEl = document.getElementById('login-error');
+
+      if (!username || !password) {
+        if (errorEl) {
+          errorEl.textContent = 'Please enter both User ID and password.';
+          errorEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (errorEl) errorEl.classList.add('hidden');
+
+      const uLower = username.toLowerCase();
+      let role = 'Manager';
+      if (uLower.includes('committee') || uLower.includes('admin') || uLower.includes('president') || uLower.includes('secretary') || uLower.includes('treasurer')) {
+        role = 'Committee';
+      } else if (uLower.includes('resident')) {
+        role = 'Resident';
+      }
+
+      currentUser = { username, role, loginAt: new Date().toISOString() };
+      localStorage.setItem(USER_KEY, JSON.stringify(currentUser));
+      appendActivityLog('LOGIN', 'Portal', `${username} signed in as ${role}`);
+      persistState(true);
+
+      if (role === 'Resident') {
+        openResidentView(false);
+      } else {
+        showApp();
+      }
+      pullFromGoogleSheet(false);
+      showToast(`Welcome, ${username} (${role})!`, 'success');
+    });
+
     // Boot
     (function init() {
       loadState();
-      updateSheetOpenButtons();
       pullFromGoogleSheet(false);
       try {
         const savedUser = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
