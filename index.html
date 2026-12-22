@@ -1557,20 +1557,31 @@
         return;
       }
       editingRecordId = recordId;
-      const existing = recordId ? (appState.records[tab.id] || []).find(r => r.id === recordId) : null;
+      const isReceiptMode = tab.id === 'voucher_receipt' && (forceAccountsType === 'Credit' || (existing && existing.type === 'Credit') || (!existing && !forceAccountsType));
+      const currentYear = new Date().getFullYear();
+      const existing = recordId ? ((tab.id === 'voucher_receipt' ? appState.records.cheque_details : appState.records[tab.id]) || []).find(r => r.id === recordId) : null;
       document.getElementById('record-modal-title').textContent = existing
         ? `Edit ${tab.name} Record`
-        : (tab.id === 'cheque_details' && forceAccountsType === 'Credit'
-          ? 'Add Receipt (Credit)'
+        : ((tab.id === 'cheque_details' || tab.id === 'voucher_receipt') && forceAccountsType === 'Credit'
+          ? 'Add Collection Slip (Receipt)'
           : (tab.id === 'building_activity' && forceActivityCategory
             ? `Add ${forceActivityCategory} Record`
             : `Add ${tab.name} Record`));
 
       const fieldsDiv = document.getElementById('record-form-fields');
-      fieldsDiv.innerHTML = tab.fields.filter(f => f.type !== 'computed' && !(tab.id === 'cheque_details' && (f.key === 'approvalStatus' || f.key === 'approvedBy' || f.key === 'reconciled'))).map(f => {
+      fieldsDiv.innerHTML = tab.fields.filter(f => {
+        if (f.type === 'computed') return false;
+        if (tab.id === 'cheque_details' && (f.key === 'approvalStatus' || f.key === 'approvedBy' || f.key === 'reconciled')) return false;
+        if (isReceiptMode && (f.key === 'type' || f.key === 'mode' || f.key === 'approvalStatus')) return false;
+        return true;
+      }).map(f => {
         let val = existing ? (existing[f.key] ?? '') : (f.type === 'date' ? new Date().toISOString().split('T')[0] : '');
         if (!existing && tab.id === 'cheque_details' && f.key === 'type' && forceAccountsType) val = forceAccountsType;
         if (!existing && tab.id === 'cheque_details' && f.key === 'sourceTab' && forceAccountsType === 'Credit') val = 'Collection Slip';
+        if (!existing && isReceiptMode && f.key === 'approvedBy') val = 'Treasurer';
+        if (!existing && isReceiptMode && f.key === 'voucherNo') val = `RCPT - ${currentYear} - `;
+        if (existing && isReceiptMode && f.key === 'approvedBy' && !val) val = 'Treasurer';
+        if (existing && isReceiptMode && f.key === 'voucherNo' && !val) val = `RCPT - ${currentYear} - `;
         if (!existing && tab.id === 'building_activity' && f.key === 'category' && forceActivityCategory) val = forceActivityCategory;
         const reqAttr = f.required ? 'required' : '';
 
@@ -1620,17 +1631,27 @@
       }
 
       const nowIso = new Date().toISOString();
-      if (!Array.isArray(appState.records[tab.id])) appState.records[tab.id] = [];
+      const targetKey = tab.id === 'voucher_receipt' ? 'cheque_details' : tab.id;
+      if (!Array.isArray(appState.records[targetKey])) appState.records[targetKey] = [];
+
+      if (tab.id === 'voucher_receipt') {
+        payload.type = payload.type || 'Credit';
+        payload.approvalStatus = payload.type === 'Credit' ? 'Received' : (payload.approvalStatus || 'Pending Approval');
+        payload.approvedBy = payload.approvedBy || (payload.type === 'Credit' ? 'Treasurer' : 'Pending');
+        payload.sourceTab = payload.type === 'Credit' ? 'Collection Slip' : 'Payment Advice';
+        payload.refKey = payload.voucherNo ? `voucher:${payload.voucherNo}` : `voucher:RCPT-${Date.now()}`;
+        payload.reconciled = payload.type === 'Credit' ? 'Yes' : 'Pending';
+      }
 
       if (editingRecordId) {
         const editReason = document.getElementById('field-editReason').value.trim();
-        const idx = appState.records[tab.id].findIndex(r => r.id === editingRecordId);
+        const idx = appState.records[targetKey].findIndex(r => r.id === editingRecordId);
         if (idx !== -1) {
-          const existing = appState.records[tab.id][idx];
+          const existing = appState.records[targetKey][idx];
           const history = Array.isArray(existing.history) ? [...existing.history] : [];
           history.unshift({ editedBy: currentUser.username, editedAt: nowIso, editReason });
-          appState.records[tab.id][idx] = { ...existing, ...payload, editedBy: currentUser.username, editedAt: nowIso, editReason, history };
-          syncRecordToAccounts(tab, existing.id, payload, nowIso);
+          appState.records[targetKey][idx] = { ...existing, ...payload, editedBy: currentUser.username, editedAt: nowIso, editReason, history };
+          if (tab.id !== 'voucher_receipt') syncRecordToAccounts(tab, existing.id, payload, nowIso);
           appendActivityLog('EDIT', tab.name, `Edited record (${editReason})`);
           showToast('Record updated successfully.', 'success');
         }
@@ -1648,8 +1669,8 @@
           payload.approvedBy = payload.type === 'Debit' && currentUser?.role === 'Committee' ? currentUser.username : '-';
         }
         const newId = 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-        appState.records[tab.id].unshift({ id: newId, ...payload, createdBy: currentUser.username, createdAt: nowIso, editedBy: null, editedAt: null, history: [] });
-        syncRecordToAccounts(tab, newId, payload, nowIso);
+        appState.records[targetKey].unshift({ id: newId, ...payload, createdBy: currentUser.username, createdAt: nowIso, editedBy: null, editedAt: null, history: [] });
+        if (tab.id !== 'voucher_receipt') syncRecordToAccounts(tab, newId, payload, nowIso);
         appendActivityLog('CREATE', tab.name, `Added new record in ${tab.name}`);
         showToast('New record saved successfully.', 'success');
       }
